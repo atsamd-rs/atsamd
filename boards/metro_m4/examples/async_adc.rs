@@ -16,7 +16,7 @@ use bsp::Pins;
 use pac::{CorePeripherals, Peripherals};
 
 use hal::{
-    adc::{Accumulation, Adc, Adc0, Prescaler, Resolution},
+    adc::{Accumulation, Adc0, Prescaler},
     clock::v2::{clock_system_at_reset, pclk::Pclk},
 };
 
@@ -26,7 +26,7 @@ atsamd_hal::bind_multiple_interrupts!(struct Irqs {
 
 #[embassy_executor::main]
 async fn main(_s: embassy_executor::Spawner) -> ! {
-    let mut peripherals = Peripherals::take().unwrap();
+    let peripherals = Peripherals::take().unwrap();
     let _core = CorePeripherals::take().unwrap();
 
     let pins = Pins::new(peripherals.port);
@@ -36,7 +36,6 @@ async fn main(_s: embassy_executor::Spawner) -> ! {
         peripherals.osc32kctrl,
         peripherals.gclk,
         peripherals.mclk,
-        &mut peripherals.nvmctrl,
     );
 
     // Enable the ADC0 ABP clock...
