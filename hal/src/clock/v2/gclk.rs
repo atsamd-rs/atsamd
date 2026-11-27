@@ -1368,22 +1368,22 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
         /// (GCLKGEN0) from a clock source A to another clock source B, enable the
         /// "ONDEMAND" feature of the clock source A to ensure a proper transition
         /// from clock source A to clock source B.
-        /// 
+        ///
         /// Flash wait states are not automatically handled by the chip, therefore,
         /// the number of flash wait states must be manually provided to ensure
         /// that the CPU can read flash after reclocking. This requirement varies
         /// based on the CPU's maximum operating temperature, clock freq and supplied
         /// core voltage.
-        /// 
-        /// A higher than required wait state can be provided (With an absolute max value of 15), 
+        ///
+        /// A higher than required wait state can be provided (With an absolute max value of 15),
         /// but this will cause higher latency between flash and the CPU, impacting performance.
     }
     "clock-d21" => {
         ///
         /// See the tables below for the requirements based on chip operating environments.
-        /// 
+        ///
         /// ## Wait state requirements for operating up to 85°C
-        /// 
+        ///
         /// |*Vdd range*|*Max operating frequency*|*Required minimum wait states*|
         /// |:-:|:-:|:--|
         /// |1.62V-2.7V|14 Mhz|0|
@@ -1392,9 +1392,9 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
         /// |1.62V-2.7V|48 Mhz|3|
         /// |2.7V-3.63V|24 Mhz|0|
         /// |2.7V-3.63V|48 Mhz|1|
-        /// 
+        ///
         /// ## Wait state requirements for operating up to 125°C
-        /// 
+        ///
         /// |*Vdd range*|*Max operating frequency*|*Required minimum wait states*|
         /// |:-:|:-:|:--|
         /// |1.62V-2.7V|14 Mhz|0|
@@ -1402,20 +1402,20 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
         /// |1.62V-2.7V|40 Mhz|2|
         /// |2.7V-3.63V|24 Mhz|0|
         /// |2.7V-3.63V|40 Mhz|1|
-        /// 
+        ///
         /// ## Wait state requirements for operating up to 125°C (AEC-Q100 chips)
-        /// 
+        ///
         /// |*Vdd range*|*Max operating frequency*|*Required minimum wait states*|*Device variant*|
         /// |:-:|:-:|:--|:--|
         /// |2.7V-3.63V|24 Mhz|0|A,B,D|
         /// |2.7V-3.63V|40 Mhz|1|A|
         /// |2.7V-3.63V|48 Mhz|1|B,D|
-        /// 
+        ///
     }
     "clock-d11" => {
         ///
         /// See the table below for the requirements based on chip operating environments.
-        /// 
+        ///
         /// |*Vdd range*|*Max operating frequency*|*Required minimum wait states*|
         /// |:-:|:-:|:--|
         /// |1.62V-2.7V|14 Mhz|0|
@@ -1427,15 +1427,20 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
     })]
     #[inline]
     #[hal_cfg(any("clock-d21", "clock-d11"))]
-    pub fn swap_sources<O, N>(self, old: O, new: N, nvm: &mut Nvmctrl, wait_states: u8) -> (EnabledGclk0<N::Id, U1>, O::Dec, N::Inc)
+    pub fn swap_sources<O, N>(
+        self,
+        old: O,
+        new: N,
+        nvm: &mut Nvmctrl,
+        wait_states: u8,
+    ) -> (EnabledGclk0<N::Id, U1>, O::Dec, N::Inc)
     where
         O: Source<Id = I> + Decrement,
         N: Source + Increment,
         N::Id: NotGclkIo,
     {
-        nvm.ctrlb().modify(|_, w| unsafe{
-            w.rws().bits(core::cmp::min(15, wait_states))
-        });
+        nvm.ctrlb()
+            .modify(|_, w| unsafe { w.rws().bits(core::cmp::min(15, wait_states)) });
         let (gclk, _) = self.0.change_source((), new.freq());
         let enabled = Enabled::new(gclk);
         (enabled, old.dec(), new.inc())
@@ -1445,7 +1450,36 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
     ///
     /// `Gclk0` will remain fully enabled during the swap.
     /// TODO there's only one input IO pad per...
+    ///
+    /// Consult ['Self::swap_sources`] on wait state requirements
     #[inline]
+    #[hal_cfg(any("clock-d21", "clock-d11"))]
+    pub fn swap_pins<P>(
+        self,
+        pin: P,
+        freq: impl Into<Hertz>,
+        nvm: &mut Nvmctrl,
+        wait_states: u8,
+    ) -> (EnabledGclk0<P::Id, U1>, Pin<I, AlternateH>)
+    where
+        I: Gclk0Io,
+        P: AnyPin,
+        P::Id: Gclk0Io,
+    {
+        let pin = pin.into().into_mode();
+        nvm.ctrlb()
+            .modify(|_, w| unsafe { w.rws().bits(core::cmp::min(15, wait_states)) });
+        let (gclk, pin) = self.0.change_source(pin, freq.into());
+        let enabled = Enabled::new(gclk);
+        (enabled, pin)
+    }
+
+    /// Swap [`Gclk0`] from one [`GclkIo`] [`Pin`] to another
+    ///
+    /// `Gclk0` will remain fully enabled during the swap.
+    /// TODO there's only one input IO pad per...
+    #[inline]
+    #[hal_cfg(any("clock-d5x"))]
     pub fn swap_pins<P>(
         self,
         pin: P,
@@ -1462,12 +1496,39 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
         (enabled, pin)
     }
 
-    
+    /// Swap [`Gclk0`] from a clock [`Source`] to a [`GclkIo`] [`Pin`]
+    ///
+    /// `Gclk0` will remain fully enabled during the swap.
+    ///
+    /// Consult ['Self::swap_sources`] on wait state requirements
+    #[inline]
+    #[hal_cfg(any("clock-d21", "clock-d11"))]
+    pub fn swap_source_for_pin<S, P>(
+        self,
+        source: S,
+        pin: P,
+        freq: impl Into<Hertz>,
+        nvm: &mut Nvmctrl,
+        wait_states: u8,
+    ) -> (EnabledGclk0<P::Id, U1>, S::Dec)
+    where
+        S: Source<Id = I> + Decrement,
+        P: AnyPin,
+        P::Id: Gclk0Io,
+    {
+        let pin = pin.into().into_mode();
+        nvm.ctrlb()
+            .modify(|_, w| unsafe { w.rws().bits(core::cmp::min(15, wait_states)) });
+        let (gclk, _) = self.0.change_source(pin, freq.into());
+        let enabled = Enabled::new(gclk);
+        (enabled, source.dec())
+    }
 
     /// Swap [`Gclk0`] from a clock [`Source`] to a [`GclkIo`] [`Pin`]
     ///
     /// `Gclk0` will remain fully enabled during the swap.
     #[inline]
+    #[hal_cfg(any("clock-d5x"))]
     pub fn swap_source_for_pin<S, P>(
         self,
         source: S,
@@ -1488,7 +1549,34 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
     /// Swap [`Gclk0`] from a [`GclkIo`] [`Pin`] to a clock [`Source`]
     ///
     /// `Gclk0` will remain fully enabled during the swap.
+    ///
+    /// Consult ['Self::swap_sources`] on wait state requirements
     #[inline]
+    #[hal_cfg(any("clock-d21", "clock-d11"))]
+    #[allow(clippy::type_complexity)]
+    pub fn swap_pin_for_source<S>(
+        self,
+        source: S,
+        nvm: &mut Nvmctrl,
+        wait_states: u8,
+    ) -> (EnabledGclk0<S::Id, U1>, Pin<I, AlternateH>, S::Inc)
+    where
+        I: Gclk0Io,
+        S: Source + Increment,
+        S::Id: NotGclkIo,
+    {
+        let (gclk, pin) = self.0.change_source((), source.freq());
+        nvm.ctrlb()
+            .modify(|_, w| unsafe { w.rws().bits(core::cmp::min(15, wait_states)) });
+        let enabled = Enabled::new(gclk);
+        (enabled, pin, source.inc())
+    }
+
+    /// Swap [`Gclk0`] from a [`GclkIo`] [`Pin`] to a clock [`Source`]
+    ///
+    /// `Gclk0` will remain fully enabled during the swap.
+    #[inline]
+    #[hal_cfg(any("clock-d5x"))]
     #[allow(clippy::type_complexity)]
     pub fn swap_pin_for_source<S>(
         self,
