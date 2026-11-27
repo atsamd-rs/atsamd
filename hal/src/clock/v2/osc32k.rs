@@ -101,7 +101,7 @@
 //!
 //! ## Example (D21/D11)
 //!
-//! <div class="warning">Note. OSC1K is not available on D21 devices, only on D11. 
+//! <div class="warning">Note. OSC1K is not available on D21 devices, only on D11.
 //! Therefore, this example will only show how to setup the 32k clock</div>
 //!
 //! Let's start by using [`clock_system_at_reset`] to access the HAL clocking
@@ -175,6 +175,7 @@ use atsamd_hal_macros::{hal_cfg, hal_macro_helper};
 
 use typenum::U0;
 
+use crate::calibration;
 use crate::pac::sysctrl::Osc32k as OSC32K;
 
 use crate::typelevel::{Decrement, Increment, PrivateDecrement, PrivateIncrement};
@@ -275,12 +276,16 @@ impl Osc32kBaseToken {
 
     #[inline]
     fn enable(&mut self, settings: Settings) {
+        let cal = calibration::osc32k_cal();
+        // Wait for OSC32K to be ready
+
         self.osc32k().modify(|_, w| {
             // Safety: The value comes from the `StartUpDelay` enum,
             // so the value is guaranteed to be valid
             unsafe { w.startup().bits(settings.start_up as u8) };
             w.ondemand().bit(settings.on_demand);
             w.runstdby().bit(settings.run_standby);
+            unsafe { w.calib().bits(cal) };
             w.enable().set_bit()
         });
     }
