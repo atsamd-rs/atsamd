@@ -25,6 +25,10 @@ pub mod eic;
 )]
 pub mod usb {}
 
+#[cfg(feature = "usb-cdc-lite")]
+#[hal_module(any("usb-d11", "usb-d21") => "usb_cdc_lite/mod.rs")]
+pub mod usb_cdc_lite {}
+
 #[hal_module(
     any("clock-d11", "clock-d21") => "pwm/d11.rs",
     "clock-d5x" => "pwm/d5x.rs",
