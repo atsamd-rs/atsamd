@@ -25,6 +25,12 @@
 //! clocked out; [`TargetHandler::read_complete`] reports that count, so a
 //! register protocol can consume only what the controller actually read.
 //!
+//! When the interrupt is held off, one transfer can end (PREC, or a DRDY for a
+//! NACKed byte) and the next one start (AMATCH) before [`I2cTarget::service`]
+//! runs. Since every CTRLB.CMD clears DRDY, AMATCH and PREC together,
+//! `service` finishes the old transfer (read count, then
+//! [`TargetHandler::stop`]) before it answers the new address.
+//!
 //! The structure follows charkster/samd21-i2c_slave (MIT).
 
 use super::PadSet;
@@ -34,6 +40,9 @@ use crate::sercom::{ApbClkCtrl, Sercom};
 /// I2C target CTRLB.CMD values (datasheet "Command Description").
 const CMD_WAIT_START: u8 = 0x2;
 const CMD_CONTINUE: u8 = 0x3;
+/// I2C target INTFLAG bits.
+const PREC: u8 = 1 << 0;
+const AMATCH: u8 = 1 << 1;
 
 /// Callbacks from [`I2cTarget::service`]. Each runs while SCL is held low, so
 /// keep them short.
@@ -119,7 +128,7 @@ impl<P: PadSet> TargetConfig<P> {
     }
 }
 
-/// An enabled I2C target. See the [module documentation](self).
+/// An enabled I2C target. Call [`I2cTarget::service`] from the SERCOM interrupt.
 pub struct I2cTarget<P: PadSet> {
     config: TargetConfig<P>,
     /// a controller read is in progress
@@ -152,7 +161,8 @@ impl<P: PadSet> I2cTarget<P> {
     }
 
     /// End a controller read in progress and report what was clocked out.
-    /// Takes the fields, not `&mut self`, so it can run while the registers are borrowed.
+    /// Takes the fields, not `&mut self`, so it can run while the registers are
+    /// borrowed.
     fn end_read(reading: &mut bool, pending: &mut bool, sent: usize, h: &mut impl TargetHandler) {
         if *reading {
             // A byte still pending here was not confirmed by a DRDY. With SCLSM = 0
@@ -184,6 +194,42 @@ impl<P: PadSet> I2cTarget<P> {
             handled = true;
         }
 
+        // The previous transfer may have ended (STOP: PREC; a NACKed last byte: DRDY)
+        // and the next one started (AMATCH) before this runs, when the
+        // interrupt was held off. Every CTRLB.CMD clears DRDY, AMATCH and PREC
+        // together, so finish the old transfer first and answer the address last:
+        // otherwise the command for the address erases the STOP and the handler never
+        // sees it.
+        let ending = flags.prec().bit_is_set() || flags.amatch().bit_is_set();
+        let mut drdy = flags.drdy().bit_is_set();
+        if drdy && self.reading && self.pending {
+            // controller read: a DRDY after a written byte confirms it was clocked out
+            self.pending = false;
+            self.sent += 1;
+            if ending || i2cs.status().read().rxnack().bit_is_set() {
+                // the controller NACKed it (or the transfer is over): it wants no more bytes
+                Self::end_read(&mut self.reading, &mut self.pending, self.sent, h);
+                drdy = false;
+                handled = true;
+                if ending || i2cs.intflag().read().bits() & (PREC | AMATCH) != 0 {
+                    // the STOP / next address is handled below (or on the next call): a command
+                    // here would clear it, so only drop the stale DRDY
+                    i2cs.intflag().write(|w| w.drdy().clear_bit_by_one());
+                } else {
+                    i2cs.ctrlb()
+                        .modify(|_, w| unsafe { w.cmd().bits(CMD_WAIT_START) });
+                    return true;
+                }
+            }
+        }
+
+        if flags.prec().bit_is_set() {
+            i2cs.intflag().write(|w| w.prec().clear_bit_by_one());
+            Self::end_read(&mut self.reading, &mut self.pending, self.sent, h);
+            h.stop();
+            handled = true;
+        }
+
         if flags.amatch().bit_is_set() {
             Self::end_read(&mut self.reading, &mut self.pending, self.sent, h); // a repeated START ends a read in progress
             let read = i2cs.status().read().dir().bit_is_set();
@@ -200,22 +246,12 @@ impl<P: PadSet> I2cTarget<P> {
             return true;
         }
 
-        if flags.drdy().bit_is_set() {
+        if drdy {
             if i2cs.status().read().dir().bit_is_set() {
-                // controller read: a DRDY after a written byte confirms it was clocked out
-                if self.pending {
-                    self.pending = false;
-                    self.sent += 1;
-                    if i2cs.status().read().rxnack().bit_is_set() {
-                        // the controller NACKed it: it wants no more bytes
-                        Self::end_read(&mut self.reading, &mut self.pending, self.sent, h);
-                        i2cs.ctrlb().modify(|_, w| unsafe { w.cmd().bits(CMD_WAIT_START) });
-                        return true;
-                    }
-                }
                 let b = h.transmit();
                 i2cs.data().write(|w| unsafe { w.data().bits(b) });
-                i2cs.ctrlb().modify(|_, w| unsafe { w.cmd().bits(CMD_CONTINUE) });
+                i2cs.ctrlb()
+                    .modify(|_, w| unsafe { w.cmd().bits(CMD_CONTINUE) });
                 self.pending = true;
             } else {
                 let b = i2cs.data().read().data().bits();
@@ -226,13 +262,6 @@ impl<P: PadSet> I2cTarget<P> {
                 });
             }
             return true;
-        }
-
-        if flags.prec().bit_is_set() {
-            i2cs.intflag().write(|w| w.prec().clear_bit_by_one());
-            Self::end_read(&mut self.reading, &mut self.pending, self.sent, h);
-            h.stop();
-            handled = true;
         }
         handled
     }
