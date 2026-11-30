@@ -1,0 +1,44 @@
+# ATSAMD09D14A (QFN-24 / SOIC-24, 16 KB flash, 4 KB RAM).
+#
+# Microchip does not publish a SAMD09 SVD in this repository's sources, and
+# the SAMD09 is a subset of the SAMD11 (same Cortex-M0+ core and peripheral
+# IP versions). This file derives the SAMD09D from the SAMD11D SVD by deleting
+# the peripherals the SAMD09 lacks (USB, TCC0, SERCOM2, DAC, AC) and their
+# PM clock-mask bits.
+#
+# Checked register by register against Microchip's ATSAMD09D14A.atdf (SAMD09
+# DFP 1.1.76, Apache-2.0): every peripheral base address, register offset and
+# size, bitfield offset and width, and interrupt number of the ATDF matches the
+# patched SVD. The only ATDF items not in the SVD are PTC and FUSES, which the
+# SAMD11 SVD also omits; PORT_IOBUS is kept (the SAMD09 has the single-cycle
+# I/O port, datasheet "Single-cycle I/O port: Present").
+_svd: "../ATSAMD11D14AU.svd"
+
+_include:
+  - "include/atsamd09.yml"
+
+_modify:
+  name: ATSAMD09D14A
+  series: SAMD09
+  description: Microchip ATSAMD09D14A Microcontroller
+
+_delete:
+  - USB
+  - TCC0
+  - SERCOM2
+  - DAC
+  - AC
+
+PM:
+  AHBMASK:
+    _delete:
+      - USB_
+  APBBMASK:
+    _delete:
+      - USB_
+  APBCMASK:
+    _delete:
+      - SERCOM2_
+      - TCC0_
+      - AC_
+      - DAC_

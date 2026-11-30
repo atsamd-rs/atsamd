@@ -1,0 +1,21 @@
+# The DMAC trigger sources in the original SVD only have the 0=DISABLE
+# enumeration value. SAMD09 numbering (Microchip SAMD09 DFP 1.1.76,
+# include/instance/*.h *_DMAC_ID_*): the SAMD11 list without SERCOM2, TCC0 and
+# DAC, which the SAMD09 does not have.
+DMAC:
+  CHCTRLB:
+    TRIGSRC:
+      _replace_enum:
+        _name: TRIGSRCSelect
+        DISABLE:    [0x00, "Only software/event triggers"]
+        SERCOM0_RX: [0x01, "SERCOM0 RX Trigger"]
+        SERCOM0_TX: [0x02, "SERCOM0 TX Trigger"]
+        SERCOM1_RX: [0x03, "SERCOM1 RX Trigger"]
+        SERCOM1_TX: [0x04, "SERCOM1 TX Trigger"]
+        TC1_OVF:    [0x0C, "TC1 Overflow Trigger"]
+        TC1_MC0:    [0x0D, "TC1 Match/Compare 0 Trigger"]
+        TC1_MC1:    [0x0E, "TC1 Match/Compare 1 Trigger"]
+        TC2_OVF:    [0x0F, "TC2 Overflow Trigger"]
+        TC2_MC0:    [0x10, "TC2 Match/Compare 0 Trigger"]
+        TC2_MC1:    [0x11, "TC2 Match/Compare 1 Trigger"]
+        ADC_RESRDY: [0x12, "ADC Result Ready Trigger"]
