@@ -360,7 +360,7 @@
 //! [`Future`]: core::future::Future
 //! [`poll`]: core::future::Future::poll
 
-use atsamd_hal_macros::hal_module;
+use atsamd_hal_macros::{hal_cfg, hal_module};
 
 #[hal_module(
     any("sercom0-d11", "sercom0-d21") => "i2c/pads_thumbv6m.rs",
@@ -380,6 +380,11 @@ mod config;
 pub use config::*;
 
 mod impl_ehal;
+
+#[hal_module(any("sercom0-d11", "sercom0-d21") => "i2c/target.rs")]
+mod target {}
+#[hal_cfg(any("sercom0-d11", "sercom0-d21"))]
+pub use target::*;
 
 #[cfg(feature = "async")]
 mod async_api;
