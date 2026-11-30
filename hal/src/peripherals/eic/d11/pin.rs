@@ -283,21 +283,41 @@ mod async_impls {
 // and SAMD21-specific declarations.
 
 // SAMD11
+//
+// ExtInt lines from the SAM D11 datasheet (Atmel-42363H, Table 6-1 "PORT
+// Function Multiplexing"); the SAM D09 (Atmel-42414G, Table 6-1) has the same
+// map. Each pin is gated on its package, so the 14-pin SAMD11C keeps only its
+// own pins.
 #[hal_cfg("eic-d11")]
 mod impls {
     use super::*;
 
+    ei!(ExtInt[0] {
+        #[hal_cfg("pa16")]
+        PA16,
+    });
+
     ei!(ExtInt[1] {
         #[hal_cfg("pa15")]
         PA15,
+        #[hal_cfg("pa17")]
+        PA17,
     });
 
     ei!(ExtInt[2] {
         #[hal_cfg("pa02")]
         PA02,
+        #[hal_cfg("pa10")]
+        PA10,
+        #[hal_cfg("pa30")]
+        PA30,
     });
 
     ei!(ExtInt[3] {
+        #[hal_cfg("pa03")]
+        PA03,
+        #[hal_cfg("pa11")]
+        PA11,
         #[hal_cfg("pa31")]
         PA31,
     });
@@ -317,13 +337,23 @@ mod impls {
     });
 
     ei!(ExtInt[6] {
+        #[hal_cfg("pa06")]
+        PA06,
         #[hal_cfg("pa08")]
         PA08,
+        #[hal_cfg("pa22")]
+        PA22,
     });
 
     ei!(ExtInt[7] {
+        #[hal_cfg("pa07")]
+        PA07,
         #[hal_cfg("pa09")]
         PA09,
+        #[hal_cfg("pa23")]
+        PA23,
+        #[hal_cfg("pa27")]
+        PA27,
     });
 }
 
