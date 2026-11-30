@@ -1,9 +1,10 @@
-//! Hardware-independent core of the lean CDC-ACM device: the fixed descriptors and the endpoint-0
-//! control state machine. The register layer (`super`) executes the [`Act`]s it returns.
+//! Hardware-independent core of the lean CDC-ACM device: the fixed descriptors
+//! and the endpoint-0 control state machine. The register layer (`super`)
+//! executes the [`Act`]s it returns.
 //!
-//! Written from the USB 2.0 specification (chapter 9, standard requests and descriptors) and the USB
-//! CDC 1.2 / PSTN 1.2 specifications (ACM functional descriptors, SET/GET_LINE_CODING,
-//! SET_CONTROL_LINE_STATE).
+//! Written from the USB 2.0 specification (chapter 9, standard requests and
+//! descriptors) and the USB CDC 1.2 / PSTN 1.2 specifications (ACM functional
+//! descriptors, SET/GET_LINE_CODING, SET_CONTROL_LINE_STATE).
 
 /// Endpoint 0 packet size.
 pub const EP0_SIZE: usize = 64;
@@ -22,37 +23,107 @@ pub struct Identity {
     pub vid: u16,
     pub pid: u16,
     pub bcd_device: u16,
-    /// ASCII, at most 31 characters
+    /// ASCII, at most [`STRING_MAX`] characters (longer strings are cut)
     pub manufacturer: &'static str,
-    /// ASCII, at most 31 characters
+    /// ASCII, at most [`STRING_MAX`] characters (longer strings are cut)
     pub product: &'static str,
 }
 
-const CONFIG_LEN: usize = 67;
+/// Longest identity string, in characters. Its descriptor (2 + 2 per character)
+/// can span several endpoint 0 packets; the USB limit is 126 (bLength is one
+/// byte).
+pub const STRING_MAX: usize = 63;
 
-/// Configuration descriptor: one configuration, the CDC communication interface (with its
-/// notification endpoint) and the data interface (bulk IN and OUT). Self powered.
+const CONFIG_LEN: usize = 67;
+/// The longest control-read reply: the configuration descriptor or a string
+/// descriptor.
+const RESP_LEN: usize = if CONFIG_LEN > 2 + 2 * STRING_MAX {
+    CONFIG_LEN
+} else {
+    2 + 2 * STRING_MAX
+};
+
+/// Configuration descriptor: one configuration, the CDC communication interface
+/// (with its notification endpoint) and the data interface (bulk IN and OUT).
+/// Self powered.
 const CONFIG: [u8; CONFIG_LEN] = [
     // configuration
-    9, 2, CONFIG_LEN as u8, 0, 2, 1, 0, 0xC0, 1,
+    9,
+    2,
+    CONFIG_LEN as u8,
+    0,
+    2,
+    1,
+    0,
+    0xC0,
+    1,
     // interface 0: communication, ACM, no AT protocol (hosts do not probe it as a modem)
-    9, 4, 0, 0, 1, 0x02, 0x02, 0x00, 0,
+    9,
+    4,
+    0,
+    0,
+    1,
+    0x02,
+    0x02,
+    0x00,
+    0,
     // CDC header (CDC 1.2)
-    5, 0x24, 0x00, 0x20, 0x01,
+    5,
+    0x24,
+    0x00,
+    0x20,
+    0x01,
     // call management: none, data interface 1
-    5, 0x24, 0x01, 0x00, 1,
+    5,
+    0x24,
+    0x01,
+    0x00,
+    1,
     // ACM: SET/GET_LINE_CODING and SET_CONTROL_LINE_STATE supported
-    4, 0x24, 0x02, 0x02,
+    4,
+    0x24,
+    0x02,
+    0x02,
     // union: control interface 0, subordinate interface 1
-    5, 0x24, 0x06, 0, 1,
+    5,
+    0x24,
+    0x06,
+    0,
+    1,
     // notification endpoint, interrupt IN
-    7, 5, 0x80 | EP_NOTIFY as u8, 0x03, NOTIFY_SIZE as u8, 0, 16,
+    7,
+    5,
+    0x80 | EP_NOTIFY as u8,
+    0x03,
+    NOTIFY_SIZE as u8,
+    0,
+    16,
     // interface 1: CDC data
-    9, 4, 1, 0, 2, 0x0A, 0x00, 0x00, 0,
+    9,
+    4,
+    1,
+    0,
+    2,
+    0x0A,
+    0x00,
+    0x00,
+    0,
     // bulk OUT
-    7, 5, EP_OUT as u8, 0x02, BULK_SIZE as u8, 0, 0,
+    7,
+    5,
+    EP_OUT as u8,
+    0x02,
+    BULK_SIZE as u8,
+    0,
+    0,
     // bulk IN
-    7, 5, 0x80 | EP_IN as u8, 0x02, BULK_SIZE as u8, 0, 0,
+    7,
+    5,
+    0x80 | EP_IN as u8,
+    0x02,
+    BULK_SIZE as u8,
+    0,
+    0,
 ];
 
 /// What endpoint 0 does next.
@@ -82,10 +153,11 @@ enum Stage {
 /// The endpoint-0 control state machine.
 pub struct Ctrl {
     id: Identity,
-    resp: [u8; CONFIG_LEN],
+    resp: [u8; RESP_LEN],
     len: usize,
     pos: usize,
-    /// a final zero-length packet ends the data stage (length a multiple of 64 and below wLength)
+    /// a final zero-length packet ends the data stage (length a multiple of 64
+    /// and below wLength)
     zlp: bool,
     stage: Stage,
     pending_addr: Option<u8>,
@@ -104,7 +176,7 @@ impl Ctrl {
     pub fn new(id: Identity) -> Self {
         Self {
             id,
-            resp: [0; CONFIG_LEN],
+            resp: [0; RESP_LEN],
             len: 0,
             pos: 0,
             zlp: false,
@@ -165,8 +237,8 @@ impl Ctrl {
             2 => self.id.product,
             _ => return self.stall(),
         };
-        let mut d = [0u8; 64];
-        let n = s.len().min(31);
+        let mut d = [0u8; RESP_LEN];
+        let n = s.len().min(STRING_MAX);
         d[0] = (2 + 2 * n) as u8;
         d[1] = 3;
         for (i, c) in s.bytes().take(n).enumerate() {
@@ -186,13 +258,15 @@ impl Ctrl {
         Act::Zlp
     }
 
-    /// A SETUP packet arrived. IN data for the reply goes into `inbuf` (64 bytes).
+    /// A SETUP packet arrived. IN data for the reply goes into `inbuf` (64
+    /// bytes).
     pub fn setup(&mut self, p: &[u8; 8], inbuf: &mut [u8]) -> Act {
         let (bm, req) = (p[0], p[1]);
         let w_value = u16::from_le_bytes([p[2], p[3]]);
         let w_length = u16::from_le_bytes([p[6], p[7]]) as usize;
         match (bm, req) {
-            // GET_STATUS (device / interface / endpoint): self powered, no remote wakeup, not halted
+            // GET_STATUS (device / interface / endpoint): self powered, no remote wakeup, not
+            // halted
             (0x80, 0x00) => self.respond(&[1, 0], w_length, inbuf),
             (0x81, 0x00) | (0x82, 0x00) => self.respond(&[0, 0], w_length, inbuf),
             // CLEAR_FEATURE / SET_FEATURE: accepted (no remote wakeup, no halt handling needed)
@@ -209,7 +283,24 @@ impl Ctrl {
                     let [pl, ph] = self.id.pid.to_le_bytes();
                     let [dl, dh] = self.id.bcd_device.to_le_bytes();
                     let dev = [
-                        18, 1, 0x00, 0x02, 0x02, 0x00, 0x00, EP0_SIZE as u8, vl, vh, pl, ph, dl, dh, 1, 2, 0, 1,
+                        18,
+                        1,
+                        0x00,
+                        0x02,
+                        0x02,
+                        0x00,
+                        0x00,
+                        EP0_SIZE as u8,
+                        vl,
+                        vh,
+                        pl,
+                        ph,
+                        dl,
+                        dh,
+                        1,
+                        2,
+                        0,
+                        1,
                     ];
                     self.respond(&dev, w_length, inbuf)
                 }
@@ -249,8 +340,8 @@ impl Ctrl {
         }
     }
 
-    /// The last IN packet on endpoint 0 was sent. Returns the next action and, at the end of a
-    /// SET_ADDRESS status stage, the address to apply.
+    /// The last IN packet on endpoint 0 was sent. Returns the next action and,
+    /// at the end of a SET_ADDRESS status stage, the address to apply.
     pub fn in_done(&mut self, inbuf: &mut [u8]) -> (Act, Option<u8>) {
         match self.stage {
             Stage::DataIn => (self.next_in(inbuf), None),
@@ -262,7 +353,8 @@ impl Ctrl {
         }
     }
 
-    /// An OUT packet on endpoint 0 (data stage or the status stage of an IN transfer).
+    /// An OUT packet on endpoint 0 (data stage or the status stage of an IN
+    /// transfer).
     pub fn out_done(&mut self, data: &[u8]) -> Act {
         match self.stage {
             Stage::DataOut => {
@@ -308,7 +400,8 @@ mod tests {
         [bm, req, vl, vh, il, ih, ll, lh]
     }
 
-    /// Run a device-to-host control read to completion; returns the bytes the host received.
+    /// Run a device-to-host control read to completion; returns the bytes the
+    /// host received.
     fn read(c: &mut Ctrl, p: [u8; 8]) -> Vec<u8> {
         let mut buf = [0u8; 64];
         let mut got = Vec::new();
@@ -368,12 +461,21 @@ mod tests {
         assert_eq!(act, Act::ArmOut);
         c.out_done(&[]);
         // strings
-        assert_eq!(read(&mut c, setup(0x80, 6, 0x0300, 0x0409, 255)), vec![4, 3, 9, 4]);
+        assert_eq!(
+            read(&mut c, setup(0x80, 6, 0x0300, 0x0409, 255)),
+            vec![4, 3, 9, 4]
+        );
         let p = read(&mut c, setup(0x80, 6, 0x0302, 0x0409, 255));
         assert_eq!((p[0], p[1], p[2], p[3], p.len()), (16, 3, b'C', 0, 16));
         // unknown string / descriptor type: stall
-        assert_eq!(c.setup(&setup(0x80, 6, 0x0309, 0, 255), &mut buf), Act::Stall);
-        assert_eq!(c.setup(&setup(0x80, 6, 0x0600, 0, 10), &mut buf), Act::Stall);
+        assert_eq!(
+            c.setup(&setup(0x80, 6, 0x0309, 0, 255), &mut buf),
+            Act::Stall
+        );
+        assert_eq!(
+            c.setup(&setup(0x80, 6, 0x0600, 0, 10), &mut buf),
+            Act::Stall
+        );
         // SET_CONFIGURATION 1
         assert!(!c.take_config_change());
         assert_eq!(c.setup(&setup(0x00, 9, 1, 0, 0), &mut buf), Act::Zlp);
@@ -400,8 +502,28 @@ mod tests {
         assert!(c.dtr());
         // bus reset clears configuration and DTR
         c.reset();
-        assert_eq!((c.configuration, c.dtr(), c.take_config_change()), (0, false, true));
+        assert_eq!(
+            (c.configuration, c.dtr(), c.take_config_change()),
+            (0, false, true)
+        );
         // unsupported class request: stall
         assert_eq!(c.setup(&setup(0x21, 0x42, 0, 0, 0), &mut buf), Act::Stall);
+    }
+
+    #[test]
+    fn string_longer_than_one_packet() {
+        // 38 characters: bLength 78, sent as 64 + 14 bytes
+        let id = Identity {
+            product: "Example Corp. Composite Serial Console",
+            ..ID
+        };
+        let mut c = Ctrl::new(id);
+        let d = read(&mut c, setup(0x80, 6, 0x0302, 0x0409, 255));
+        assert_eq!((d.len(), d[0], d[1]), (78, 78, 3));
+        let s: Vec<u8> = d[2..].iter().step_by(2).copied().collect();
+        assert_eq!(s, b"Example Corp. Composite Serial Console");
+        assert!(d[3..].iter().step_by(2).all(|&b| b == 0));
+        // a host asking for 2 bytes first gets the header only
+        assert_eq!(read(&mut c, setup(0x80, 6, 0x0302, 0x0409, 2)), vec![78, 3]);
     }
 }
