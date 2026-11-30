@@ -32,6 +32,7 @@ macro_rules! define_pac {
 define_pac!(
     (atsamd11c, "samd11c"),
     (atsamd11d, "samd11d"),
+    (atsamd09d, "samd09d"),
     (atsamd21e, "samd21e"),
     (atsamd21g, "samd21g"),
     (atsamd21j, "samd21j"),
