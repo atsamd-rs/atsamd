@@ -405,10 +405,9 @@ impl GenericClockController {
     }
 }
 
-// samd11
+// samd11 / samd09
 #[hal_cfg("clock-d11")]
 clock_generator!(
-    (tcc0, Tcc0Clock, Tcc0),
     (tc1_tc2, Tc1Tc2Clock, Tc1Tc2),
     (sercom0_core, Sercom0CoreClock, Sercom0Core),
     (sercom1_core, Sercom1CoreClock, Sercom1Core),
@@ -417,7 +416,6 @@ clock_generator!(
     (adc, AdcClock, Adc),
     (wdt, WdtClock, Wdt),
     (eic, EicClock, Eic),
-    (usb, UsbClock, Usb),
     (evsys0, Evsys0Clock, Evsys0),
     (evsys1, Evsys1Clock, Evsys1),
     (evsys2, Evsys2Clock, Evsys2),
@@ -426,8 +424,15 @@ clock_generator!(
     (evsys5, Evsys5Clock, Evsys5),
     (ac_ana, AcAnaClock, AcAna),
     (ac_dig, AcDigClock, AcDig),
-    (dac, DacClock, Dac),
 );
+// The SAMD09 has no TCC0, USB or DAC, and its GCLK ID enumeration has no
+// values for them.
+#[hal_cfg("tcc0-d11")]
+clock_generator!((tcc0, Tcc0Clock, Tcc0),);
+#[hal_cfg("usb-d11")]
+clock_generator!((usb, UsbClock, Usb),);
+#[hal_cfg("dac-d11")]
+clock_generator!((dac, DacClock, Dac),);
 // samd21
 #[hal_cfg("clock-d21")]
 clock_generator!(
