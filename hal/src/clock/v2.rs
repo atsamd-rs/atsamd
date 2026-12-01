@@ -798,16 +798,16 @@
 //! running at power-on reset, specifically:
 //! - All of the [`AhbClks`]
 //! - Some of the [`ApbClks`]
-//! - [`Gclk0`], sources by the 1Mhz `Osc`
+//! - [`Gclk0`], sources by the 1Mhz [`Osc`]
 //! - The 1 MHz [`Osc`], running in open-loop mode, represented as as
 //!   `Enabled<Osc, U1>`. `N = U1` here because [`Gclk0`] consumes it. See
 //!   [above](self#tracking-n-at-compile-time-for-1n-clocks) for details on
 //!   [`Enabled<T, N>`].
-//! - [`Gclk0`], sourced by the 1 MHz `OSC` and represented as `Enabled<Gclk0<OscId>, U1>`
-//! - [`Gclk2`], sourced by the `OscUlp32k` and represented as `Enabled<Gclk0<OscUlp32kId>, U1>`
-//! - The 8 MHz oscillator running at 1Mhz (['Osc'])
-//! - Pclk for the Watchdog, sourced by Gclk2
-//! 
+//! - [`Gclk0`], sourced by the 1 MHz [`Osc`] and represented as `Enabled<Gclk0<OscId>, U1>`
+//! - [`Gclk2`], sourced by the [`OscUlp32k`] and represented as `Enabled<Gclk0<OscUlp32kId>, U1>`
+//! - The 8 MHz oscillator running at 1Mhz ([`Osc`])
+//! - Pclk for the Watchdog, sourced by [`Gclk2`]
+//!
 //! The [`Tokens`] struct contains all of the available `Token`s, which
 //! [represent clocks that are disabled](self#clock-state-machines) at power-on
 //! reset. Each `Token` can be exchanged for a corresponding clock object.
@@ -927,8 +927,51 @@
 //!     .unwrap();
 //! let mut adc_pin = pins.a0.into_alternate();
 //! loop {
-//!     let _res = adc.read(&mut adc_pin);
-//!     defmt::println!("ADC value: {}", _res).unwrap();
+//!     let res = adc.read(&mut adc_pin);
+//!     defmt::println!("ADC value: {}", res).unwrap();
+//! }
+//! ```
+//!
+//! We have arrived at our final, desired clock tree. Putting the whole example together, we get
+//! ```no_run
+//! use atsamd_hal::clock::v2::{
+//!     clock_system_at_reset
+//!     self as clock,
+//!     dfll::Dfll,
+//!     gclk::{Gclk, GclkDiv8},
+//!     pclk::Pclk,
+//! };
+//! use atsamd_hal::pac::Peripherals;
+//!
+//! let mut pac = Peripherals::take().unwrap();
+//! let (buses, clocks, tokens) = clock_system_at_reset(
+//!     pac.gclk,
+//!     pac.pm,
+//!     pac.sysctrl,
+//! );
+//!
+//! let (gclk3, osc) = Gclk::from_source(tokens.gclks.gclk3, clocks.osc);
+//! let gclk3_10k = gclk3.div(GclkDiv8::Div(100)).enable();
+//!
+//! let (pclk_dfll, _gclk3_10k) = Pclk::enable(tokens.pclks.dfll, gclk3_10k);
+//! let dfll_48m = Dfll::from_pclk(tokens.dfll, pclk_dfll).enable();
+//!
+//! // 3 Wait states is safe for 48Mhz up to 125C with 3.3V VDD
+//! let (gclk0_48, _osc, _dfll_48m) = clocks.gclk0.swap_sources(osc, dfll_48m, &mut device.nvmctrl, 3);
+//!
+//! let (adc_pclk, _gclk0_48) = Pclk::enable(tokens.pclks.adc, gclk0_48);
+//!
+//! let adc_apb = clocks.apbs.adc0;
+//! let mut adc = AdcBuilder::new(Accumulation::single(atsamd_hal::adc::AdcResolution::_12))
+//!     .with_clock_cycles_per_sample(5)
+//!     .with_clock_divider(Prescaler::Div128)
+//!     .with_vref(atsamd_hal::adc::Reference::Intvcc0)
+//!     .enable(device.adc, adc_apb, adc_pclk)
+//!     .unwrap();
+//! let mut adc_pin = pins.a0.into_alternate();
+//! loop {
+//!     let res = adc.read(&mut adc_pin);
+//!     defmt::println!("ADC value: {}", res).unwrap();
 //! }
 //! ```
 //!
@@ -963,6 +1006,7 @@
 //! [`EnabledDpll0`]: dpll::EnabledDpll0
 //!
 //! [`Gclk0`]: gclk::Gclk0
+//! [`Gclk2`]: gclk::Gclk2
 //! [`GclkId`]: gclk::GclkId
 //! [`EnabledGclk0`]: gclk::EnabledGclk0
 //! [`swap_sources`]: gclk::EnabledGclk0::swap_sources
@@ -979,6 +1023,7 @@
 //! [`PclkSourceId`]: pclk::PclkSourceId
 //! [`PclkToken`]: pclk::PclkToken
 //!
+//! [`osc`]: osc::Osc
 //! [`Xosc`]: xosc::Xosc
 //! [`Xosc::from_crystal`]: xosc::Xosc::from_crystal
 //! [`Xosc::enable`]: xosc::Xosc::enable
