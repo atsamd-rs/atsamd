@@ -13,6 +13,7 @@ jobs:
   release-plz:
     name: Release-plz
     runs-on: ubuntu-latest
+    if: ${{ github.repository_owner == 'atsamd-rs' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -22,7 +23,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-            targets: thumbv6m-none-eabi, thumbv7em-none-eabihf
+          targets: thumbv6m-none-eabi, thumbv7em-none-eabihf
 
       - name: Run release-plz
         uses: MarcoIeni/release-plz-action@v0.5
