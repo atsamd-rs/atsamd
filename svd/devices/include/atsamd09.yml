@@ -1,7 +1,7 @@
 # The DMAC trigger sources in the original SVD only have the 0=DISABLE
-# enumeration value. SAMD09 numbering (Microchip SAMD09 DFP 1.1.76,
-# include/instance/*.h *_DMAC_ID_*): the SAMD11 list without SERCOM2, TCC0 and
-# DAC, which the SAMD09 does not have.
+# enumeration value. SAMD09 numbering from Microchip's ATSAMD09D14A.atdf
+# (SAMD09 DFP 2.6.271, *_DMAC_ID_* parameters): the SAMD11 list without
+# SERCOM2, TCC0 and DAC, which the SAMD09 does not have.
 DMAC:
   CHCTRLB:
     TRIGSRC:

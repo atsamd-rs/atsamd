@@ -6,9 +6,9 @@ A peripheral access crate for the ATSAMD09D chip from Microchip (née Atmel) for
 
 This source is generated at build time using `svd2rust` (see `atsamd-hal-pac-builder`).
 
-Microchip does not ship a SAMD09 SVD here; `svd/devices/atsamd09d.yml` derives one from the ATSAMD11D14AU
-SVD by removing the peripherals the SAMD09 lacks (USB, TCC0, SERCOM2, DAC, AC). It was checked register by
-register against Microchip's ATSAMD09D14A.atdf (SAMD09 DFP 1.1.76).
+The SVD, `svd/ATSAMD09D14A.svd`, is Microchip's own, from the SAMD09 device family pack (SAMD09_DFP 2.6.271).
+`svd/devices/atsamd09d.yml` adds the DMAC trigger enumeration and the PTC interrupt (18), which the SVD
+omits; both are taken from the pack's ATSAMD09D14A.atdf.
 
 ## License
 
