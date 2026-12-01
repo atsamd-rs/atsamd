@@ -41,7 +41,7 @@
 //!     clock::v2::{clock_system_at_reset, pclk::Pclk},
 //!     pac::Peripherals,
 //! };
-//! // Clock setup (shown here for D5x) - For D21/D11 setup refer to the V2 clock docs
+//! // Clock setup (shown here for D5x) - For D21/D11 setup refer to the V2 clock module-level docs
 //! let mut pac = Peripherals::take().unwrap();
 //! let (buses, clocks, tokens) = clock_system_at_reset(
 //!     pac.oscctrl,

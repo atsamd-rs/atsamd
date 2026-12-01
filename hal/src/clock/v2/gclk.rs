@@ -1451,7 +1451,7 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
     /// `Gclk0` will remain fully enabled during the swap.
     /// TODO there's only one input IO pad per...
     ///
-    /// Consult ['Self::swap_sources`] on wait state requirements
+    /// Consult [`Self::swap_sources`] on wait state requirements
     #[inline]
     #[hal_cfg(any("clock-d21", "clock-d11"))]
     pub fn swap_pins<P>(
@@ -1500,7 +1500,7 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
     ///
     /// `Gclk0` will remain fully enabled during the swap.
     ///
-    /// Consult ['Self::swap_sources`] on wait state requirements
+    /// Consult [`Self::swap_sources`] on wait state requirements
     #[inline]
     #[hal_cfg(any("clock-d21", "clock-d11"))]
     pub fn swap_source_for_pin<S, P>(
@@ -1550,7 +1550,7 @@ impl<I: GclkSourceId> EnabledGclk0<I, U1> {
     ///
     /// `Gclk0` will remain fully enabled during the swap.
     ///
-    /// Consult ['Self::swap_sources`] on wait state requirements
+    /// Consult [`Self::swap_sources`] on wait state requirements
     #[inline]
     #[hal_cfg(any("clock-d21", "clock-d11"))]
     #[allow(clippy::type_complexity)]
