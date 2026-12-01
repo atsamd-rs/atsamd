@@ -204,8 +204,8 @@ where
                 return self.transfer_blocking(&mut read, &mut write);
             }
 
-            // `read` is shorter; link transfer to sink incoming words after the buffer has been
-            // filled.
+            // `read` is shorter; link transfer to sink incoming words after the
+            // buffer has been filled.
             Ordering::Less => {
                 let mut sink =
                     SinkSourceBuffer::new(&mut source_sink_word, write.len() - read.len());
@@ -222,8 +222,8 @@ where
                 (Some(&mut linked_descriptor), None)
             }
 
-            // `write` is shorter; link transfer to send NOP word after the buffer has been
-            // exhausted.
+            // `write` is shorter; link transfer to send NOP word after the
+            // buffer has been exhausted.
             Ordering::Greater => {
                 let mut source =
                     SinkSourceBuffer::new(&mut source_sink_word, read.len() - write.len());

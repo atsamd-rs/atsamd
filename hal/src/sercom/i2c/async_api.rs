@@ -500,8 +500,10 @@ mod dma {
                                         last_descriptor,
                                         &mut sercom_ptr,
                                         buffer,
-                                        // Always link the next descriptor. We then set the last
-                                        // transfer's link pointer to null lower down in the code.
+                                        // Always link the next descriptor. We
+                                        // then set the last transfer's link
+                                        // pointer to null lower down in the
+                                        // code.
                                         next_ptr,
                                     );
                                 }
@@ -525,8 +527,10 @@ mod dma {
                                         last_descriptor,
                                         &mut bytes,
                                         &mut sercom_ptr,
-                                        // Always link the next descriptor. We then set the last
-                                        // transfer's link pointer to null lower down in the code.
+                                        // Always link the next descriptor. We
+                                        // then set the last transfer's link
+                                        // pointer to null lower down in the
+                                        // code.
                                         next_ptr,
                                     );
                                 }
