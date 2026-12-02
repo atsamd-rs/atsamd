@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1](https://github.com/atsamd-rs/atsamd/compare/edgebadge-0.10.0...edgebadge-0.10.1) - 2026-12-02
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.10.0](https://github.com/atsamd-rs/atsamd/compare/edgebadge-0.9.0...edgebadge-0.10.0) - 2025-05-08
 
 ### Other

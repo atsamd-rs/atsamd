@@ -24,7 +24,7 @@ version = "0.7"
 [dependencies.atsamd-hal]
 default-features = false
 path = "../../hal"
-version = "0.23.4"
+version = "0.24.0"
 
 [dependencies.usb-device]
 optional = true
