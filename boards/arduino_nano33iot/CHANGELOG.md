@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1](https://github.com/atsamd-rs/atsamd/compare/arduino_nano33iot-0.8.0...arduino_nano33iot-0.8.1) - 2026-12-02
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.8.0](https://github.com/atsamd-rs/atsamd/compare/arduino_nano33iot-0.7.2...arduino_nano33iot-0.8.0) - 2025-12-29
 
 ### Dependencies

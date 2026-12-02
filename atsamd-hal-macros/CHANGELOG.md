@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1](https://github.com/atsamd-rs/atsamd/compare/atsamd-hal-macros-0.3.0...atsamd-hal-macros-0.3.1) - 2026-12-02
+
+### Other
+
+- Add hal_cfg_attr macro ([#1021](https://github.com/atsamd-rs/atsamd/pull/1021))
+
 ## [0.3.0](https://github.com/atsamd-rs/atsamd/compare/atsamd-hal-macros-0.2.5...atsamd-hal-macros-0.3.0) - 2025-06-20
 
 ## Other

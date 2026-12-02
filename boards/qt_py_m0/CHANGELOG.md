@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1](https://github.com/atsamd-rs/atsamd/compare/qt_py_m0-0.11.0...qt_py_m0-0.11.1) - 2026-12-02
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.11.0](https://github.com/atsamd-rs/atsamd/compare/qt_py_m0-0.10.1...qt_py_m0-0.11.0) - 2026-08-09
 
 ### Dependencies
