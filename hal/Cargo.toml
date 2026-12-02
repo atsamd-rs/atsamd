@@ -83,6 +83,7 @@ usb-device = {version = "0.3.2", optional = true}
 
 atsamd11c = {version = "0.14.2", path = "../pac/atsamd11c", optional = true}
 atsamd11d = {version = "0.14.2", path = "../pac/atsamd11d", optional = true}
+atsamd09d = {version = "0.1.0", path = "../pac/atsamd09d", optional = true}
 
 atsamd21e = {version = "0.14.2", path = "../pac/atsamd21e", optional = true}
 atsamd21g = {version = "0.14.2", path = "../pac/atsamd21g", optional = true}
@@ -121,6 +122,7 @@ atsame54p = {version = "0.14.2", path = "../pac/atsame54p", optional = true}
 
 samd11c = ["device", "dep:atsamd11c", "atsamd11c/critical-section"]
 samd11d = ["device", "dep:atsamd11d", "atsamd11d/critical-section"]
+samd09d = ["device", "dep:atsamd09d", "atsamd09d/critical-section"]
 
 samd21e = ["device", "dep:atsamd21e", "atsamd21e/critical-section"]
 samd21g = ["device", "dep:atsamd21g", "atsamd21g/critical-section"]
@@ -153,6 +155,7 @@ same54p = ["device", "dep:atsame54p", "atsame54p/critical-section"]
 
 samd11c-rt = ["samd11c", "atsamd11c/rt"]
 samd11d-rt = ["samd11d", "atsamd11d/rt"]
+samd09d-rt = ["samd09d", "atsamd09d/rt"]
 
 samd21e-rt = ["samd21e", "atsamd21e/rt"]
 samd21g-rt = ["samd21g", "atsamd21g/rt"]

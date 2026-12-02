@@ -1,0 +1,24 @@
+_svd: "../ATSAMD09D14A.svd"
+
+_include:
+  - "include/atsamd09.yml"
+
+_modify:
+  version: "2.6.271"
+
+# The SVD has no PTC, so vector 18 would have no handler name. Microchip's
+# ATSAMD09D14A.atdf (same SAMD09 DFP 2.6.271) lists the PTC at 0x42002C00 on
+# interrupt 18. Its registers are not documented, so only the interrupt is added.
+_add:
+  PTC:
+    description: Peripheral Touch Controller (registers not documented)
+    groupName: PTC
+    baseAddress: 0x42002C00
+    addressBlock:
+      offset: 0x0
+      size: 0x400
+      usage: registers
+    interrupts:
+      PTC:
+        description: Peripheral Touch Controller
+        value: 18

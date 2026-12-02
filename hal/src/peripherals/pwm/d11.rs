@@ -176,6 +176,7 @@ pub enum Channel {
     _3,
 }
 
+#[hal_cfg(any("tcc0-d11", "tcc0-d21"))]
 macro_rules! pwm_tcc {
     ($($TYPE:ident: ($TCC:ident, $clock:ident, $apmask:ident, $apbits:ident, $wrapper:ident)),+) => {
         $(

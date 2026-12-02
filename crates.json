@@ -194,6 +194,16 @@
       ],
       "target": "thumbv6m-none-eabi"
     },
+    "samd09d": {
+      "features": [
+        "samd09d",
+        "dma",
+        "defmt",
+        "async",
+        "undoc-features"
+      ],
+      "target": "thumbv6m-none-eabi"
+    },
     "samd21g": {
       "features": [
         "samd21g",
@@ -272,6 +282,10 @@
     },
     "samd11d":  {
       "features": [ "samd11d", "dma", "rtic", "defmt", "async", "undoc-features" ],
+      "target": "thumbv6m-none-eabi"
+    },
+    "samd09d":  {
+      "features": [ "samd09d", "dma", "rtic", "defmt", "async", "undoc-features" ],
       "target": "thumbv6m-none-eabi"
     },
     "samd21e":  {

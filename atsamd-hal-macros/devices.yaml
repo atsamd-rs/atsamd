@@ -16,6 +16,7 @@ families:
     pins:
       samd11c: ["pins-14", "pa28"]
       samd11d: ["pins-24", "pa27", "pa28"]
+      samd09d: ["pins-24", "pa27", "pa28"]
     peripherals:
       - nvic
       - serial-numbers
@@ -33,12 +34,13 @@ families:
       - evsys
       - sercom: { count: 2, only: ["samd11c"] }
       - sercom: { count: 3, only: ["samd11d"] }
+      - sercom: { count: 2, only: ["samd09d"] }
       - tc: { start: 1, count: 2 }
-      - tcc: { count: 1 }
-      - usb
+      - tcc: { count: 1, only: ["samd11c", "samd11d"] }
+      - usb: { only: ["samd11c", "samd11d"] }
       - adc
-      - ac
-      - dac
+      - ac: { only: ["samd11c", "samd11d"] }
+      - dac: { only: ["samd11c", "samd11d"] }
       - ptc
 
   d21:
