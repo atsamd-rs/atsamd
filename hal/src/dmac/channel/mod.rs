@@ -876,12 +876,13 @@ pub(crate) unsafe fn write_descriptor<Src: Buffer, Dst: Buffer<Beat = Src::Beat>
         .with_valid(true);
 
     *descriptor = DmacDescriptor {
-        // Next descriptor address:  0x0 terminates the transaction (no linked list),
-        // any other address points to the next block descriptor
+        // Next descriptor address:  0x0 terminates the transaction (no linked
+        // list), any other address points to the next block descriptor
         descaddr: next,
         // Source address: address of the last beat transfer source in block
         srcaddr: src_ptr as *mut _,
-        // Destination address: address of the last beat transfer destination in block
+        // Destination address: address of the last beat transfer destination in
+        // block
         dstaddr: dst_ptr as *mut _,
         // Block transfer count: number of beats in block transfer
         btcnt: length as u16,
