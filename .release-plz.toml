@@ -3,6 +3,9 @@ git_release_name = "{{ package }}-{{ version }}"
 git_tag_name = "{{ package }}-{{ version }}"
 pr_labels = ["release", "bot"]
 publish_timeout = "10m"
+# TODO: disable semver checks until release-plz supports passing custom feature sets
+# to cargo-semver-checks https://github.com/release-plz/release-plz/issues/2291
+semver_check = false
 
 # Only try to publish releases when a release PR is merged
 release_always = false
@@ -11,16 +14,16 @@ release_always = false
 protect_breaking_commits = true
 
 commit_parsers = [
-	{ message = "^feat", group = "added" },
-	{ message = "^changed", group = "changed" },
-	{ message = "^deprecated", group = "deprecated" },
-	{ message = "^fix", group = "fixed" },
-	{ message = "^security", group = "security" },
-	{ message = "^deps", group = "dependencies" },
-	{ message = "^removed", group = "removed" },
-	{ message = "^docs", group = "documentation" },
-	{ message = "^refactor", group = "refactored" },
-	{ message = "^style", group = "formatted" },
-	{ message = "^examples", group = "examples"},
-	{ message = "^.*", group = "other" },
+    { message = "^feat", group = "added" },
+    { message = "^changed", group = "changed" },
+    { message = "^deprecated", group = "deprecated" },
+    { message = "^fix", group = "fixed" },
+    { message = "^security", group = "security" },
+    { message = "^deps", group = "dependencies" },
+    { message = "^removed", group = "removed" },
+    { message = "^docs", group = "documentation" },
+    { message = "^refactor", group = "refactored" },
+    { message = "^style", group = "formatted" },
+    { message = "^examples", group = "examples" },
+    { message = "^.*", group = "other" },
 ]
