@@ -335,7 +335,11 @@ impl GenericClockController {
             Gclkin | Xosc => unimplemented!(),
         };
         self.gclks[idx] = freq / divider as u32;
-        Some(GClock { gclk, freq })
+        // the generator's output frequency, as `get_gclk` reports it (not the source frequency)
+        Some(GClock {
+            gclk,
+            freq: self.gclks[idx],
+        })
     }
 
     /// Enables or disables the given GClk from operation in standby.
