@@ -1,21 +1,31 @@
-use crate::pac::{self, Mclk};
+use crate::{clock::v2::apb::ApbClk, pac};
 
 use rand_core::{CryptoRng, RngCore};
 
 use crate::ehal_02::blocking::rng::Read;
 
-pub struct Trng(pac::Trng);
+type TrngApbClk = ApbClk<crate::clock::v2::types::Trng>;
+
+pub struct Trng {
+    trng: pac::Trng,
+    apb: TrngApbClk
+}
+
+
 
 impl Trng {
-    pub fn new(mclk: &mut Mclk, trng: pac::Trng) -> Trng {
-        mclk.apbcmask().modify(|_, w| w.trng_().set_bit());
+    /// Initializes the Trng peripheral
+    pub fn new(apb: TrngApbClk, trng: pac::Trng) -> Trng {
         trng.ctrla().modify(|_, w| w.enable().set_bit());
-        Self(trng)
+        Self {
+            trng,
+            apb
+        }
     }
 
     /// Releases the Trng resource
-    pub fn free(self) -> pac::Trng {
-        self.0
+    pub fn free(self) -> (pac::Trng, TrngApbClk) {
+        (self.trng, self.apb)
     }
 
     pub fn random(&self, buf: &mut [u8]) {
@@ -33,15 +43,15 @@ impl Trng {
     }
 
     pub fn random_u32(&self) -> u32 {
-        while self.0.intflag().read().datardy().bit_is_clear() {}
-        self.0.data().read().bits()
+        while self.trng.intflag().read().datardy().bit_is_clear() {}
+        self.trng.data().read().bits()
     }
 
     pub fn random_u64(&self) -> u64 {
-        while self.0.intflag().read().datardy().bit_is_clear() {}
-        let lower_half = self.0.data().read().bits() as u64;
-        while self.0.intflag().read().datardy().bit_is_clear() {}
-        let upper_half = self.0.data().read().bits() as u64;
+        while self.trng.intflag().read().datardy().bit_is_clear() {}
+        let lower_half = self.trng.data().read().bits() as u64;
+        while self.trng.intflag().read().datardy().bit_is_clear() {}
+        let upper_half = self.trng.data().read().bits() as u64;
         (upper_half << 32) | lower_half
     }
 }
