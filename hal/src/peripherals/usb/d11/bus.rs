@@ -7,7 +7,6 @@
 
 use super::Descriptors;
 use crate::calibration::{usb_transn_cal, usb_transp_cal, usb_trim_cal};
-use crate::clock;
 use crate::gpio::{AlternateG, AnyPin, PA24, PA25, Pin};
 use crate::pac::usb::Device;
 use crate::pac::usb::device::DeviceEndpoint;
@@ -21,6 +20,10 @@ use critical_section::{Mutex, with as disable_interrupts};
 use usb_device::bus::PollResult;
 use usb_device::endpoint::{EndpointAddress, EndpointType};
 use usb_device::{Result as UsbResult, UsbDirection, UsbError};
+
+type UsbAhbClk = crate::clock::v2::ahb::AhbClk<crate::clock::v2::types::Usb>;
+type UsbApbClk = crate::clock::v2::apb::ApbClk<crate::clock::v2::types::Usb>;
+type UsbPclk = crate::clock::v2::pclk::DynPclk<crate::clock::v2::types::Usb>;
 
 /// EndpointTypeBits represents valid values for the EPTYPE fields in
 /// the EPCFGn registers.
@@ -434,15 +437,28 @@ impl Inner {
     }
 }
 
+pub enum UsbInitError {
+    /// The provided USB PCLK is not running at 48Mhz
+    InvalidPclkFreq
+}
+
 impl UsbBus {
+    /// Initializes the USB peripheral.
+    /// 
+    /// This also checks the PCLK frequency of the provided USB clock
+    /// source. If the clock is not running at 48Mhz, then
+    /// [UsbInitError::InvalidPclkFreq] is returned. 
     pub fn new(
-        _clock: &clock::UsbClock,
-        pm: &mut Pm,
+        _ahb: UsbAhbClk,
+        _apb: UsbApbClk,
+        pclk: UsbPclk,
         dm_pad: impl AnyPin<Id = PA24>,
         dp_pad: impl AnyPin<Id = PA25>,
         _usb: Usb,
     ) -> Self {
-        pm.apbbmask().modify(|_, w| w.usb_().set_bit());
+        if pclk.freq().raw() != 48_000_000 {
+            return Err(UsbInitError::InvalidPclkFreq)
+        }
 
         let desc = RefCell::new(Descriptors::new());
 

@@ -7,11 +7,10 @@
 
 use super::Descriptors;
 use crate::calibration::{usb_transn_cal, usb_transp_cal, usb_trim_cal};
-use crate::clock;
 use crate::gpio::{AlternateH, AnyPin, PA24, PA25, Pin};
 use crate::pac;
 use crate::pac::usb::Device;
-use crate::pac::{Mclk, Usb};
+use crate::pac::{Usb};
 use crate::usb::buffer::*;
 use crate::usb::devicedesc::DeviceDescBank;
 use core::cell::{Ref, RefCell, RefMut};
@@ -20,6 +19,10 @@ use critical_section::{Mutex, with as disable_interrupts};
 use usb_device::bus::PollResult;
 use usb_device::endpoint::{EndpointAddress, EndpointType};
 use usb_device::{Result as UsbResult, UsbDirection, UsbError};
+
+type UsbAhbClk = crate::clock::v2::ahb::AhbClk<crate::clock::v2::types::Usb>;
+type UsbApbClk = crate::clock::v2::apb::ApbClk<crate::clock::v2::types::Usb>;
+type UsbPclk = crate::clock::v2::pclk::DynPclk<crate::clock::v2::types::Usb>;
 
 /// EndpointTypeBits represents valid values for the EPTYPE fields in
 /// the EPCFGn registers.
@@ -474,16 +477,29 @@ impl Inner {
     }
 }
 
+pub enum UsbInitError {
+    /// The provided USB PCLK is not running at 48Mhz
+    InvalidPclkFreq
+}
+
 impl UsbBus {
+    /// Initializes the USB peripheral.
+    /// 
+    /// This also checks the PCLK frequency of the provided USB clock
+    /// source. If the clock is not running at 48Mhz, then
+    /// [UsbInitError::InvalidPclkFreq] is returned. 
     pub fn new(
-        _clock: &clock::UsbClock,
-        mclk: &mut Mclk,
+        _ahb: UsbAhbClk,
+        _apb: UsbApbClk,
+        pclk: UsbPclk,
         dm_pad: impl AnyPin<Id = PA24>,
         dp_pad: impl AnyPin<Id = PA25>,
         _usb: Usb,
-    ) -> Self {
-        mclk.ahbmask().modify(|_, w| w.usb_().set_bit());
-        mclk.apbbmask().modify(|_, w| w.usb_().set_bit());
+    ) -> Result<Self, UsbInitError> {
+        if pclk.freq().raw() != 48_000_000 {
+            return Err(UsbInitError::InvalidPclkFreq)
+        }
+
 
         let desc = RefCell::new(Descriptors::new());
 
@@ -495,9 +511,9 @@ impl UsbBus {
             endpoints: RefCell::new(AllEndpoints::new()),
         };
 
-        Self {
+        Ok(Self {
             inner: Mutex::new(RefCell::new(inner)),
-        }
+        })
     }
 }
 
