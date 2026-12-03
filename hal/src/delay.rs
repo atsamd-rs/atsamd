@@ -7,7 +7,7 @@ use crate::ehal::delay::DelayNs;
 use crate::ehal_02;
 use crate::time::Hertz;
 
-use crate::typelevel::Increment;
+use crate::typelevel::{Decrement, Increment};
 
 use crate::clock::v2::{Source, gclk::Gclk0Id};
 
@@ -33,9 +33,11 @@ impl Delay {
         )
     }
 
-    /// Releases the system timer (SysTick) resource
-    pub fn free(self) -> SYST {
-        self.syst
+    /// Releases the system timer (SysTick) resources
+    pub fn free<S>(self, gclk0: S) -> (SYST, S::Dec)
+    where
+        S: Source<Id = Gclk0Id> + Decrement, {
+        (self.syst, gclk0.dec())
     }
 }
 
