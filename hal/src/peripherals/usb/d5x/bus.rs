@@ -10,7 +10,7 @@ use crate::calibration::{usb_transn_cal, usb_transp_cal, usb_trim_cal};
 use crate::gpio::{AlternateH, AnyPin, PA24, PA25, Pin};
 use crate::pac;
 use crate::pac::usb::Device;
-use crate::pac::{Usb};
+use crate::pac::Usb;
 use crate::usb::buffer::*;
 use crate::usb::devicedesc::DeviceDescBank;
 use core::cell::{Ref, RefCell, RefMut};
