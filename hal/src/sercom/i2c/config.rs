@@ -2,10 +2,7 @@
 
 use super::{I2c, InactiveTimeout, PadSet, Registers};
 use crate::{
-    pac::sercom0::i2cm::ctrla::Modeselect,
-    sercom::{ApbClkCtrl, Sercom},
-    time::Hertz,
-    typelevel::{Is, NoneT, Sealed},
+    clock::v2::{apb::ApbClk, pclk::DynPclk}, pac::sercom0::i2cm::ctrla::Modeselect, sercom::Sercom, time::Hertz, typelevel::{Is, NoneT, Sealed},
 };
 
 //=============================================================================
@@ -32,20 +29,27 @@ where
 {
     pub(in super::super) registers: Registers<P::Sercom>,
     pads: P,
-    freq: Hertz,
+    apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+    pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
 }
 
 impl<P: PadSet> Config<P> {
     /// Create a new [`Config`] in the default configuration.
     #[inline]
-    fn default(sercom: P::Sercom, pads: P, freq: impl Into<Hertz>) -> Self {
+    fn default(
+        apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        sercom: P::Sercom,
+        pads: P
+    ) -> Self {
         let mut registers = Registers::new(sercom);
         registers.swrst();
         registers.set_op_mode(Modeselect::I2cMaster);
         Self {
             registers,
             pads,
-            freq: freq.into(),
+            apb,
+            pclk
         }
     }
 
@@ -62,13 +66,12 @@ impl<P: PadSet> Config<P> {
     /// GCLK frequency for this [`Sercom`] instance.
     #[inline]
     pub fn new(
-        apb_clk_ctrl: &ApbClkCtrl,
-        mut sercom: P::Sercom,
+        apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        sercom: P::Sercom,
         pads: P,
-        freq: impl Into<Hertz>,
     ) -> Self {
-        sercom.enable_apb_clock(apb_clk_ctrl);
-        Self::default(sercom, pads, freq)
+        Self::default(apb, pclk, sercom, pads)
     }
 }
 
@@ -88,7 +91,7 @@ impl<P: PadSet> Config<P> {
     /// default configuration.
     #[inline]
     pub fn reset(self) -> Config<P> {
-        Config::default(self.registers.sercom, self.pads, self.freq)
+        Config::default(self.apb, self.pclk, self.registers.sercom, self.pads)
     }
 
     /// Consume the [`Config`], reset the peripheral, and return the [`Sercom`]
@@ -146,7 +149,7 @@ impl<P: PadSet> Config<P> {
     /// the maximum supported baud rate.
     #[inline]
     pub fn set_baud(&mut self, baud: impl Into<Hertz>) {
-        self.registers.set_baud(self.freq, baud);
+        self.registers.set_baud(self.pclk.freq(), baud);
     }
 
     /// Get the contents of the `BAUD` register and the current baud mode. Note
