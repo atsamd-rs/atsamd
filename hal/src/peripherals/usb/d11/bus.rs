@@ -455,7 +455,7 @@ impl UsbBus {
         dm_pad: impl AnyPin<Id = PA24>,
         dp_pad: impl AnyPin<Id = PA25>,
         _usb: Usb,
-    ) -> Self {
+    ) -> Result<Self, UsbInitError> {
         if pclk.freq().raw() != 48_000_000 {
             return Err(UsbInitError::InvalidPclkFreq)
         }
@@ -470,9 +470,9 @@ impl UsbBus {
             endpoints: RefCell::new(AllEndpoints::new()),
         };
 
-        Self {
+        Ok(Self {
             inner: Mutex::new(RefCell::new(inner)),
-        }
+        })
     }
 }
 
