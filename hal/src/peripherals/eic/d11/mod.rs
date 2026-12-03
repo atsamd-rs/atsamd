@@ -71,6 +71,8 @@ pub(super) mod async_api {
 
             Eic {
                 eic: self.eic,
+                apb: self.apb,
+                pclk: self.pclk,
                 _irqs: PhantomData,
             }
         }

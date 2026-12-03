@@ -64,14 +64,11 @@
 
 use core::marker::PhantomData;
 
-use atsamd_hal_macros::{hal_cfg, hal_module};
+use atsamd_hal_macros::{hal_cfg, hal_docs, hal_macro_helper, hal_module};
 use seq_macro::seq;
 
 use crate::{
-    clock::EicClock,
-    gpio::{AnyPin, Pin},
-    pac,
-    typelevel::{NoneT, Sealed},
+    clock::{v2::pclk::{self, DynPclk}}, gpio::{AnyPin, Pin}, pac, typelevel::{NoneT, Sealed},
 };
 
 #[hal_module(
@@ -83,9 +80,11 @@ mod impls {}
 pub use impls::async_api::*;
 
 #[hal_cfg("eic-d5x")]
-use crate::clock::v2::{self, gclk::GclkId, osculp32k::OscUlp32kId, pclk::Pclk, rtcosc::RtcOsc};
+use crate::clock::v2::{osculp32k::OscUlp32kId, rtcosc::RtcOsc};
 
 pub type Sense = pac::eic::config::Sense0select;
+
+type EicApbClk = crate::clock::v2::apb::ApbClk<crate::clock::v2::types::Eic>;
 
 /// Trait representing an EXTINT channel ID.
 pub trait ChId {
@@ -202,55 +201,46 @@ impl<Id: ChId, F> Channel<Id, F> {
 /// [`Channel::with_pin`].
 pub struct Eic<I = NoneT> {
     eic: pac::Eic,
+    apb: EicApbClk,
+    pclk: Option<DynPclk<pclk::ids::Eic>>,
     _irqs: PhantomData<I>,
 }
 
 impl Eic {
-    /// Create a new [`Eic`] and initialize it.
-    #[hal_cfg(any("eic-d11", "eic-d21"))]
-    pub fn new(pm: &mut pac::Pm, _clock: EicClock, eic: pac::Eic) -> Self {
-        pm.apbamask().modify(|_, w| w.eic_().set_bit());
-
-        // Reset the EIC
-        eic.ctrl().modify(|_, w| w.swrst().set_bit());
-        while eic.ctrl().read().swrst().bit_is_set() {
-            core::hint::spin_loop();
+    #[hal_docs(
+        {
+        /// Initializes the EIC peripheral
         }
-
-        eic.ctrl().modify(|_, w| w.enable().set_bit());
-        while eic.status().read().syncbusy().bit_is_set() {
-            cortex_m::asm::nop();
+        "eic-d5x" => {
+        /// By default, the EIC is wired to the provided GCLK, thus
+        /// it will not work in deep-sleep mode. 
+        /// 
+        /// To allow it to work in deep-sleep, use [Self::switch_to_osc32k]
         }
-        Self {
-            eic,
-            _irqs: PhantomData,
-        }
-    }
-
-    /// Create and initialize a new [`Eic`], and wire it up to the
-    /// ultra-low-power 32kHz clock source.
-    #[hal_cfg("eic-d5x")]
-    pub fn new(mclk: &mut pac::Mclk, _clock: &EicClock, eic: pac::Eic) -> Self {
-        mclk.apbamask().modify(|_, w| w.eic_().set_bit());
-
+    )]
+    #[hal_macro_helper]
+    pub fn new(apb: EicApbClk, pclk: DynPclk<pclk::ids::Eic>, eic: pac::Eic) -> Self {
         let mut eic = Self {
             eic,
+            apb,
+            pclk: Some(pclk),
             _irqs: PhantomData,
         };
 
         // Reset the EIC
         eic.swreset();
-
-        // Use the low-power 32k clock and enable.
+        // Use GCLK source
+        #[hal_cfg("eic-d5x")]
         eic.eic.ctrla().modify(|_, w| {
-            w.cksel().set_bit();
+            w.cksel().clk_gclk();
             w.enable().set_bit()
         });
 
-        while eic.eic.syncbusy().read().enable().bit_is_set() {
-            core::hint::spin_loop();
-        }
-
+        #[hal_cfg(any("eic-d11", "eic-d21"))]
+        eic.eic.ctrl().modify(|_, w| {
+            w.enable().set_bit()
+        });
+        eic.sync();
         eic
     }
 
@@ -259,7 +249,7 @@ impl Eic {
     /// as a source. This enables it to run in deep-sleep
     ///
     /// In this mode, the maximum event frequency is limited to 16Khz
-    pub fn switch_to_osc32k(&mut self, _rtc: &RtcOsc<OscUlp32kId>) {
+    pub fn switch_to_osc32k(&mut self, _rtc: &RtcOsc<OscUlp32kId>) -> Option<DynPclk<pclk::ids::Eic>> {
         self.eic.ctrla().write(|w| w.enable().clear_bit());
         self.sync();
         self.eic.ctrla().write(|w| {
@@ -267,6 +257,7 @@ impl Eic {
             w.enable().set_bit()
         });
         self.sync();
+        self.pclk.take()
     }
 
     #[hal_cfg("eic-d5x")]
@@ -275,7 +266,7 @@ impl Eic {
     ///
     /// In this mode, the peripheral cannot run in deep-sleep,
     /// but its maximum event frequency is `F_GCLK/2`
-    pub fn switch_to_gclk<S: GclkId>(&mut self, _gclk: &Pclk<v2::pclk::ids::Eic, S>) {
+    pub fn switch_to_gclk(&mut self, pclk: DynPclk<pclk::ids::Eic>) {
         self.eic.ctrla().write(|w| w.enable().clear_bit());
         self.sync();
         self.eic.ctrla().write(|w| {
@@ -283,11 +274,18 @@ impl Eic {
             w.enable().set_bit()
         });
         self.sync();
+        self.pclk = Some(pclk)
     }
 
-    #[hal_cfg("eic-d5x")]
+    #[hal_macro_helper]
     fn sync(&self) {
+        #[hal_cfg("eic-d5x")]
         while self.eic.syncbusy().read().enable().bit_is_set() {
+            core::hint::spin_loop();
+        }
+
+        #[hal_cfg(any("eic-d11", "eic-d21"))]
+        while self.eic.status().read().syncbusy().bit_is_set() {
             core::hint::spin_loop();
         }
     }
@@ -300,16 +298,16 @@ impl Eic {
         unimplemented!()
     }
 
-    /// Release the EIC and return the register block.
+    /// Release the EIC and return its resources
     ///
     /// **Note**: The [`Channels`] struct is consumed by this method. This means
     /// that any [`Channel`] obtained by [`split`](Eic::split) must be
     /// moved back into the [`Channels`] struct before being able to pass it
     /// into [`free`](Eic::free).
-    pub fn free(mut self, _channels: Channels) -> pac::Eic {
+    pub fn free(mut self, _channels: Channels) -> (pac::Eic, EicApbClk, Option<DynPclk<pclk::ids::Eic>>) {
         self.swreset();
 
-        self.eic
+        (self.eic, self.apb, self.pclk)
     }
 }
 
