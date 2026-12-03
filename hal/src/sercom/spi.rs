@@ -123,26 +123,16 @@
 //! more details.
 //!
 //! Upon creation, the [`Config`] takes ownership of both the [`Pads`] and the
-//! PAC [`Sercom`] struct. It takes a reference to the `PM` or `MCLK`, so that
-//! it can enable the APB clock, and it takes a frequency to indicate the GCLK
-//! configuration. Users are responsible for correctly configuring the GCLK.
+//! PAC [`Sercom`] struct. It takes ownership of its APBClk, so that
+//! it is guaranteed that the APB Clock is enabled, and also ownership of 
+//! the PCLK, which itself provides the frequency of the underlying GCLK.
 //!
 //! ```
 //! use atsamd_hal::time::U32Ext;
 //!
-//! // Not shown: configure GCLK for 10 MHz
-//!
-//! // SAMD11/SAMD21 version
-//! let pm = peripherals.PM;
+//! // Not shown: configuring Pclk / Apb
 //! let sercom = peripherals.SERCOM0;
-//! let freq = 10.mhz();
-//! let config = spi::Config::new(&pm, sercom, pads, freq);
-//!
-//! // SAMx5x version
-//! let mclk = peripherals.MCLK;
-//! let sercom = peripherals.SERCOM0;
-//! let freq = 10.mhz();
-//! let config = spi::Config::new(&mclk, sercom, pads, freq);
+//! let config = spi::Config::new(apb, pclk, sercom, pads);
 //! ```
 //!
 //! The [`Config`] uses two different APIs for configuration. For most
