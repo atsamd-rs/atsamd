@@ -3,12 +3,11 @@
 use cortex_m::peripheral::SYST;
 use cortex_m::peripheral::syst::SystClkSource;
 
-use crate::clock::GenericClockController;
 use crate::ehal::delay::DelayNs;
 use crate::ehal_02;
 use crate::time::Hertz;
 
-use crate::typelevel::Increment;
+use crate::typelevel::{Decrement, Increment};
 
 use crate::clock::v2::{Source, gclk::Gclk0Id};
 
@@ -20,18 +19,7 @@ pub struct Delay {
 
 impl Delay {
     /// Configures the system timer (SysTick) as a delay provider
-    pub fn new(mut syst: SYST, clocks: &mut GenericClockController) -> Self {
-        syst.set_clock_source(SystClkSource::Core);
-
-        Delay {
-            syst,
-            sysclock: clocks.gclk0().into(),
-        }
-    }
-
-    /// Configures the system timer (SysTick) as a delay provide, compatible
-    /// with the V2 clocking API
-    pub fn new_with_source<S>(mut syst: SYST, gclk0: S) -> (Self, S::Inc)
+    pub fn new<S>(mut syst: SYST, gclk0: S) -> (Self, S::Inc)
     where
         S: Source<Id = Gclk0Id> + Increment,
     {
@@ -45,9 +33,11 @@ impl Delay {
         )
     }
 
-    /// Releases the system timer (SysTick) resource
-    pub fn free(self) -> SYST {
-        self.syst
+    /// Releases the system timer (SysTick) resources
+    pub fn free<S>(self, gclk0: S) -> (SYST, S::Dec)
+    where
+        S: Source<Id = Gclk0Id> + Decrement, {
+        (self.syst, gclk0.dec())
     }
 }
 
