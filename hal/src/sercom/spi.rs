@@ -123,26 +123,16 @@
 //! more details.
 //!
 //! Upon creation, the [`Config`] takes ownership of both the [`Pads`] and the
-//! PAC [`Sercom`] struct. It takes a reference to the `PM` or `MCLK`, so that
-//! it can enable the APB clock, and it takes a frequency to indicate the GCLK
-//! configuration. Users are responsible for correctly configuring the GCLK.
+//! PAC [`Sercom`] struct. It takes ownership of its APBClk, so that
+//! it is guaranteed that the APB Clock is enabled, and also ownership of 
+//! the PCLK, which itself provides the frequency of the underlying GCLK.
 //!
 //! ```
 //! use atsamd_hal::time::U32Ext;
 //!
-//! // Not shown: configure GCLK for 10 MHz
-//!
-//! // SAMD11/SAMD21 version
-//! let pm = peripherals.PM;
+//! // Not shown: configuring Pclk / Apb
 //! let sercom = peripherals.SERCOM0;
-//! let freq = 10.mhz();
-//! let config = spi::Config::new(&pm, sercom, pads, freq);
-//!
-//! // SAMx5x version
-//! let mclk = peripherals.MCLK;
-//! let sercom = peripherals.SERCOM0;
-//! let freq = 10.mhz();
-//! let config = spi::Config::new(&mclk, sercom, pads, freq);
+//! let config = spi::Config::new(apb, pclk, sercom, pads);
 //! ```
 //!
 //! The [`Config`] uses two different APIs for configuration. For most
@@ -426,9 +416,11 @@ use atsamd_hal_macros::{hal_cfg, hal_docs, hal_macro_helper, hal_module};
 use bitflags::bitflags;
 use num_traits::AsPrimitive;
 
+use crate::clock::v2::apb::ApbClk;
+use crate::clock::v2::pclk::DynPclk;
 use crate::ehal;
 pub use crate::ehal::spi::{MODE_0, MODE_1, MODE_2, MODE_3, Phase, Polarity};
-use crate::sercom::{ApbClkCtrl, Sercom, pad::SomePad};
+use crate::sercom::{Sercom, pad::SomePad};
 use crate::time::Hertz;
 use crate::typelevel::{Is, NoneT, Sealed};
 
@@ -814,7 +806,8 @@ where
     pads: P,
     mode: PhantomData<M>,
     size: PhantomData<Z>,
-    freq: Hertz,
+    apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+    pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
     nop_word: DataWidth,
 }
 
@@ -822,7 +815,12 @@ impl<P: ValidPads> Config<P> {
     /// Create a new [`Config`] in the default configuration.
     #[inline]
     #[hal_macro_helper]
-    fn default(sercom: P::Sercom, pads: P, freq: impl Into<Hertz>) -> Self {
+    fn default(
+        apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        sercom: P::Sercom, 
+        pads: P, 
+    ) -> Self {
         let mut regs = Registers { sercom };
         regs.reset();
         regs.set_op_mode(Master::MODE, Master::MSSEN);
@@ -836,7 +834,8 @@ impl<P: ValidPads> Config<P> {
             pads,
             mode: PhantomData,
             size: PhantomData,
-            freq: freq.into(),
+            apb,
+            pclk,
             nop_word: 0x00.as_(),
         }
     }
@@ -875,13 +874,12 @@ impl<P: ValidPads> Config<P> {
     )]
     #[inline]
     pub fn new(
-        apb_clk_ctrl: &ApbClkCtrl,
-        mut sercom: P::Sercom,
+        apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        sercom: P::Sercom,
         pads: P,
-        freq: impl Into<Hertz>,
     ) -> Self {
-        sercom.enable_apb_clock(apb_clk_ctrl);
-        Self::default(sercom, pads, freq)
+        Self::default(apb, pclk, sercom, pads)
     }
 }
 
@@ -903,7 +901,8 @@ where
             pads: self.pads,
             mode: PhantomData,
             size: PhantomData,
-            freq: self.freq,
+            apb: self.apb,
+            pclk: self.pclk,
             nop_word: self.nop_word,
         }
     }
@@ -923,7 +922,7 @@ where
     /// default configuration.
     #[inline]
     pub fn reset(self) -> Config<P> {
-        Config::default(self.regs.sercom, self.pads, self.freq)
+        Config::default(self.apb, self.pclk, self.regs.sercom, self.pads)
     }
 
     /// Consume the [`Config`], reset the peripheral, and return the [`Sercom`]
@@ -1079,7 +1078,7 @@ where
     /// The returned baud rate may not exactly match what was set.
     #[inline]
     pub fn get_baud(&mut self) -> Hertz {
-        self.regs.get_baud(self.freq)
+        self.regs.get_baud(self.pclk.freq())
     }
 
     /// Set the baud rate
@@ -1090,7 +1089,7 @@ where
     /// 512. Values outside this range will saturate at the extremes.
     #[inline]
     pub fn set_baud(&mut self, baud: Hertz) {
-        self.regs.set_baud(self.freq, baud);
+        self.regs.set_baud(self.pclk.freq(), baud);
     }
 
     /// Set the baud rate using the builder API

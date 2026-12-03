@@ -92,19 +92,17 @@
 //! ```
 //!
 //! Upon creation, the [`Config`] takes ownership of both the [`Pads`] struct
-//! and the PAC `SercomN` struct (eg [`Sercom0`]). It takes a reference to the
-//! PM, so that it can enable the APB clock, and it takes a frequency to
-//! indicate the GCLK configuration. Users are responsible for correctly
-//! configuring the GCLK.
+//! and the PAC `SercomN` struct (eg [`Sercom0`]). It takes ownership of its 
+//! APBClk, so that  it is guaranteed that the APB Clock is enabled, and 
+//! also ownership of the PCLK, which itself provides the frequency of 
+//! the underlying GCLK.
 //!
 //! ```
 //! use atsamd_hal::time::U32Ext;
 //!
-//! let pm = peripherals.PM;
+//! // Not shown: configuring Pclk / Apb
 //! let sercom = peripherals.Sercom0;
-//! // Configure GCLK for 10 MHz
-//! let freq = 10.mhz();
-//! let config = uart::Config::new(&pm, sercom, pads, freq);
+//! let config = uart::Config::new(apb, pclk, sercom, pads);
 //! ```
 //!
 //! The [`Config`] struct can configure the peripheral in one of two ways:

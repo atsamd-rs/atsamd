@@ -51,11 +51,6 @@ use crate::pac;
 use pac::Peripherals;
 use pac::sercom0;
 
-#[hal_cfg("sercom0-d5x")]
-use pac::Mclk as ApbClkCtrl;
-#[hal_cfg(any("sercom0-d11", "sercom0-d21"))]
-use pac::Pm as ApbClkCtrl;
-
 #[cfg(feature = "dma")]
 use crate::dmac::TriggerSource;
 
@@ -92,8 +87,7 @@ pub trait Sercom: Sealed + Deref<Target = sercom0::RegisterBlock> {
     #[cfg(feature = "async")]
     type Interrupt: crate::async_hal::interrupts::InterruptSource;
 
-    /// Enable the corresponding APB clock
-    fn enable_apb_clock(&mut self, ctrl: &ApbClkCtrl);
+    type ClockId: crate::clock::v2::apb::ApbId + crate::clock::v2::pclk::PclkId;
 
     /// Get a reference to the sercom from a
     /// [`Peripherals`] block
@@ -115,11 +109,12 @@ pub trait Sercom: Sealed + Deref<Target = sercom0::RegisterBlock> {
 }
 
 macro_rules! sercom {
-    ( $apbmask:ident, $N:expr) => {
+    ($N:expr, $clockid:expr) => {
         paste::paste! {
             // use pac::$pac_type;
             /// Type alias for the corresponding SERCOM instance
             pub type [< Sercom $N >] = $crate::pac::[< Sercom $N >];
+
             impl Sealed for [< Sercom $N >] {}
             impl Sercom for [< Sercom $N >] {
                 const NUM: usize = $N;
@@ -134,14 +129,11 @@ macro_rules! sercom {
                 #[hal_cfg(any("sercom0-d11", "sercom0-d21"))]
                 type Interrupt = $crate::async_hal::interrupts::[< SERCOM $N >];
 
+                type ClockId = $clockid;
+
                 #[cfg(feature = "async")]
                 #[hal_cfg("sercom0-d5x")]
                 type Interrupt = $crate::async_hal::interrupts::[< SERCOM $N >];
-
-                #[inline]
-                fn enable_apb_clock(&mut self, ctrl: &ApbClkCtrl) {
-                    ctrl.$apbmask().modify(|_, w| w.[< sercom $N _>]().set_bit());
-                }
 
                 #[inline]
                 fn reg_block(peripherals: &mut Peripherals) -> &crate::pac::sercom0::RegisterBlock {
@@ -156,47 +148,47 @@ macro_rules! sercom {
 
 // d11 and d21 families
 #[hal_cfg(any("sercom0-d11", "sercom0-d21"))]
-sercom!(apbcmask, 0);
+sercom!(0, crate::clock::v2::types::Sercom0);
 
 #[hal_cfg(any("sercom1-d11", "sercom1-d21"))]
-sercom!(apbcmask, 1);
+sercom!(1, crate::clock::v2::types::Sercom1);
 
 #[hal_cfg(any("sercom2-d11", "sercom2-d21"))]
-sercom!(apbcmask, 2);
+sercom!(2, crate::clock::v2::types::Sercom2);
 
 #[hal_cfg("sercom3-d21")]
-sercom!(apbcmask, 3);
+sercom!(3, crate::clock::v2::types::Sercom3);
 
 #[hal_cfg("sercom4-d21")]
-sercom!(apbcmask, 4);
+sercom!(4, crate::clock::v2::types::Sercom4);
 
 #[hal_cfg("sercom5-d21")]
-sercom!(apbcmask, 5);
+sercom!(5, crate::clock::v2::types::Sercom5);
 
 // d5x family
 #[hal_cfg("sercom0-d5x")]
-sercom!(apbamask, 0);
+sercom!(0, crate::clock::v2::types::Sercom0);
 
 #[hal_cfg("sercom1-d5x")]
-sercom!(apbamask, 1);
+sercom!(1, crate::clock::v2::types::Sercom1);
 
 #[hal_cfg("sercom2-d5x")]
-sercom!(apbbmask, 2);
+sercom!(2, crate::clock::v2::types::Sercom2);
 
 #[hal_cfg("sercom3-d5x")]
-sercom!(apbbmask, 3);
+sercom!(3, crate::clock::v2::types::Sercom3);
 
 #[hal_cfg("sercom4-d5x")]
-sercom!(apbdmask, 4);
+sercom!(4, crate::clock::v2::types::Sercom4);
 
 #[hal_cfg("sercom5-d5x")]
-sercom!(apbdmask, 5);
+sercom!(5, crate::clock::v2::types::Sercom5);
 
 #[hal_cfg("sercom6-d5x")]
-sercom!(apbdmask, 6);
+sercom!(6, crate::clock::v2::types::Sercom6);
 
 #[hal_cfg("sercom7-d5x")]
-sercom!(apbdmask, 7);
+sercom!(7, crate::clock::v2::types::Sercom7);
 
 // Reserve space for the max number of SERCOM peripherals based on chip type,
 // even though some wakers may not be used on some chips if they actually don't

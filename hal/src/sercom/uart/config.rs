@@ -7,10 +7,7 @@ use super::{
     FixedCharSize, Parity, Registers, StopBits, Uart, ValidConfig, ValidPads,
 };
 use crate::{
-    pac,
-    sercom::Sercom,
-    time::Hertz,
-    typelevel::{Is, NoneT, Sealed},
+    clock::v2::{apb::ApbClk, pclk::DynPclk}, pac, sercom::Sercom, time::Hertz, typelevel::{Is, NoneT, Sealed},
 };
 use core::marker::PhantomData;
 use num_traits::{AsPrimitive, PrimInt};
@@ -47,7 +44,8 @@ where
     pub(super) registers: Registers<P::Sercom>,
     pads: P,
     chsize: PhantomData<C>,
-    freq: Hertz,
+    apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+    pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
 }
 
 /// Clock type needed to create a new [`Config`]. [`Pm`](pac::Pm) for thumbv6m
@@ -77,14 +75,23 @@ impl<P: ValidPads> Config<P> {
     /// Users must configure GCLK manually. The `freq` parameter represents the
     /// GCLK frequency for this [`Sercom`] instance.
     #[inline]
-    pub fn new(clk: &Clock, mut sercom: P::Sercom, pads: P, freq: impl Into<Hertz>) -> Self {
-        sercom.enable_apb_clock(clk);
-        Self::default(sercom, pads, freq).bit_order(BitOrder::LsbFirst)
+    pub fn new(
+        apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        sercom: P::Sercom, 
+        pads: P
+    ) -> Self {
+        Self::default(apb, pclk, sercom, pads).bit_order(BitOrder::LsbFirst)
     }
 
     /// Create a new [`Config`] in the default configuration
     #[inline]
-    fn default(sercom: P::Sercom, pads: P, freq: impl Into<Hertz>) -> Self {
+    fn default(
+        apb: ApbClk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        pclk: DynPclk<<P::Sercom as crate::sercom::Sercom>::ClockId>,
+        sercom: P::Sercom, 
+        pads: P
+    ) -> Self {
         let mut registers = Registers::new(sercom);
         registers.swrst();
 
@@ -97,7 +104,8 @@ impl<P: ValidPads> Config<P> {
             registers,
             pads,
             chsize: PhantomData,
-            freq: freq.into(),
+            apb,
+            pclk
         }
     }
 }
@@ -117,7 +125,8 @@ where
             registers: self.registers,
             pads: self.pads,
             chsize: PhantomData,
-            freq: self.freq,
+            apb: self.apb,
+            pclk: self.pclk
         }
     }
 
@@ -125,7 +134,7 @@ where
     /// default configuration.
     #[inline]
     pub fn reset(self) -> Config<P> {
-        Config::default(self.registers.free(), self.pads, self.freq)
+        Config::default(self.apb, self.pclk, self.registers.free(), self.pads)
     }
 
     /// Consume the [`Config`], reset the peripheral, and return the [`Sercom`]
@@ -285,7 +294,7 @@ where
     /// Note that 3x oversampling is not supported.
     #[inline]
     pub fn set_baud(&mut self, baud: Hertz, mode: BaudMode) {
-        self.registers.set_baud(self.freq, baud, mode);
+        self.registers.set_baud(self.pclk.freq(), baud, mode);
     }
 
     /// Get the contents of the `BAUD` register and the current baud mode. Note
