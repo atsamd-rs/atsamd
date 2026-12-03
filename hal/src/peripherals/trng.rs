@@ -1,4 +1,4 @@
-use crate::{clock::v2::apb::ApbClk, pac::{self, Mclk}};
+use crate::{clock::v2::apb::ApbClk, pac};
 
 use rand_core::{CryptoRng, RngCore};
 
