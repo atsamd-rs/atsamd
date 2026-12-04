@@ -7,7 +7,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let out_dir = env::var("OUT_DIR").unwrap();
     let svd_root = Path::new("../../svd");
-    println!("cargo::warning={:?}", out_dir);
     let check_path = Path::new(&out_dir);
     let check_file = check_path.join("pac.rs");
 
