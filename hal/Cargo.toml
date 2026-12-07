@@ -200,6 +200,8 @@ undoc-features = []
 
 # USB features
 usb = ["usb-device"] # Default with 2048 byte buffer
+# Lean CDC-ACM device without usb-device (SAMD11/SAMD21), see `usb_cdc_lite`
+usb-cdc-lite = []
 
 # USB buffer sizes
 # These denote the size of the global buffer for all USB endpoints.
