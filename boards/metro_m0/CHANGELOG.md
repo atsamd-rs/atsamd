@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.5](https://github.com/atsamd-rs/atsamd/compare/metro_m0-0.20.4...metro_m0-0.20.5) - 2026-12-10
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.20.4](https://github.com/atsamd-rs/atsamd/compare/metro_m0-0.20.3...metro_m0-0.20.4) - 2026-08-09
 
 ### Other

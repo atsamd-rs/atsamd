@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0](https://github.com/atsamd-rs/atsamd/compare/atsame53n-0.14.2...atsame53n-0.15.0) - 2026-12-10
+
+### Changed
+
+- *(pacs)* [**breaking**] Build PACs on demand and update PAC APIs ([#1013](https://github.com/atsamd-rs/atsamd/pull/1013))
+
 ## [0.14.2](https://github.com/atsamd-rs/atsamd/compare/atsame53n-0.14.1...atsame53n-0.14.2) - 2025-06-20
 
 ### Other

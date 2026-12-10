@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0](https://github.com/atsamd-rs/atsamd/compare/atsamd-hal-0.23.4...atsamd-hal-0.24.0) - 2026-12-10
+
+### Changed
+
+- *(pacs)* [**breaking**] Build PACs on demand and update PAC APIs ([#1013](https://github.com/atsamd-rs/atsamd/pull/1013))
+
+### Dependencies
+
+- *(hal)* [**breaking**] Move to embedded-io-* 0.7 ([#1018](https://github.com/atsamd-rs/atsamd/pull/1018))
+
+### Other
+
+- *(fmt)* Fix minor rustfmt issues ([#1034](https://github.com/atsamd-rs/atsamd/pull/1034))
+- *(qspi)* Add non-blocking QSPI erase support ([#1023](https://github.com/atsamd-rs/atsamd/pull/1023))
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.23.4](https://github.com/atsamd-rs/atsamd/compare/atsamd-hal-0.23.3...atsamd-hal-0.23.4) - 2026-08-09
 
 ### Added
