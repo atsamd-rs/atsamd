@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.1](https://github.com/atsamd-rs/atsamd/compare/itsybitsy_m0-0.14.0...itsybitsy_m0-0.14.1) - 2026-12-10
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.14.0](https://github.com/atsamd-rs/atsamd/compare/itsybitsy_m0-0.13.1...itsybitsy_m0-0.14.0) - 2024-10-17
 
 ### Refactored

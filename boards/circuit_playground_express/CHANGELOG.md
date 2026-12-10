@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.2](https://github.com/atsamd-rs/atsamd/compare/circuit_playground_express-0.12.1...circuit_playground_express-0.12.2) - 2026-12-10
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.12.1](https://github.com/atsamd-rs/atsamd/compare/circuit_playground_express-0.12.0...circuit_playground_express-0.12.1) - 2025-12-29
 
 ### Dependencies

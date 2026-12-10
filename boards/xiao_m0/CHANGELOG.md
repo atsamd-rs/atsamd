@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1](https://github.com/atsamd-rs/atsamd/compare/xiao_m0-0.13.0...xiao_m0-0.13.1) - 2026-12-10
+
+### Dependencies
+
+- *(xiao_m0)* Update HAL dependency to atsamd-hal v0.23 ([#1024](https://github.com/atsamd-rs/atsamd/pull/1024))
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.13.0](https://github.com/atsamd-rs/atsamd/compare/xiao_m0-0.12.1...xiao_m0-0.13.0) - 2024-10-17
 
 ### Refactored

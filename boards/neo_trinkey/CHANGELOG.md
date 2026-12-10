@@ -7,6 +7,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1](https://github.com/atsamd-rs/atsamd/compare/neo_trinkey-0.3.0...neo_trinkey-0.3.1) - 2026-12-10
+
+### Refactored
+
+- Formatting and fix clippy lints ([#1020](https://github.com/atsamd-rs/atsamd/pull/1020))
+
 ## [0.2.1](https://github.com/atsamd-rs/atsamd/compare/neo_trinkey-0.2.0...neo_trinkey-0.2.1) - 2024-10-17
 
 ### Refactored
