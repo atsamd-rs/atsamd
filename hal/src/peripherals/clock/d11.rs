@@ -38,6 +38,31 @@ impl Into<Hertz> for GClock {
     }
 }
 
+/// GENDIV.DIV and GENCTRL.DIVSEL for a division factor (SAM D11 datasheet 14.8.5, SAM D21 15.8.5,
+/// Table "Division Factor": GCLK1 has 16 DIV bits, GCLK2 5 and the others 8).
+///
+/// A factor that fits the generator's DIV field uses the linear mode (source / DIV). A larger factor that
+/// is a power of two uses the exponential mode (source / 2^(DIV+1)), which makes for example /32 on GCLK2
+/// (OSCULP32K / 32 = 1024 Hz, the watchdog's clock) reachable. Returns `None` for a factor neither mode
+/// can produce.
+fn divider_fields(gclk: ClockGenId, divider: u16) -> Option<(u16, bool)> {
+    let bits = match gclk {
+        Gclk1 => 16,
+        Gclk2 => 5,
+        _ => 8,
+    };
+    if (divider as u32) < (1u32 << bits) {
+        return Some((divider, false));
+    }
+    if divider.is_power_of_two() {
+        let exp = divider.trailing_zeros() as u16 - 1;
+        if (exp as u32) < (1u32 << bits) {
+            return Some((exp, true));
+        }
+    }
+    None
+}
+
 struct State {
     gclk: Gclk,
 }
@@ -61,35 +86,21 @@ impl State {
         src: ClockSource,
         improve_duty_cycle: bool,
     ) {
-        // validate the divisor factor based on gclk ID (samd21 see 15.8.5, for samd11
-        // see 14.8.5)
-        let mut divisor_invalid = false;
-        if gclk == Gclk1 {
-            if divider as u32 >= 2_u32.pow(16) {
-                divisor_invalid = true;
-            }
-        } else if gclk == Gclk2 {
-            if divider >= 2_u16.pow(5) {
-                divisor_invalid = true;
-            }
-        } else if divider >= 2_u16.pow(8) {
-            divisor_invalid = true;
-        }
-        if divisor_invalid {
+        let Some((div, divsel)) = divider_fields(gclk, divider) else {
             panic!("invalid divisor {} for Gclk {}", divider, gclk as u8);
-        }
+        };
 
         self.gclk.gendiv().write(|w| unsafe {
             w.id().bits(u8::from(gclk));
-            w.div().bits(divider)
+            w.div().bits(div)
         });
         self.wait_for_sync();
 
         self.gclk.genctrl().write(|w| unsafe {
             w.id().bits(u8::from(gclk));
             w.src().bits(u8::from(src));
-            // divide directly by divider, rather than exponential
-            w.divsel().clear_bit();
+            // linear (source / DIV) or exponential (source / 2^(DIV+1)), see `divider_fields`
+            w.divsel().bit(divsel);
             w.idc().bit(improve_duty_cycle);
             w.genen().set_bit();
             w.oe().set_bit()
@@ -306,9 +317,11 @@ impl GenericClockController {
 
     /// Configures a clock generator with the specified divider and
     /// source.
-    /// `divider` is a linear divider to be applied to the clock
-    /// source.  While the hardware also supports an exponential divider,
-    /// this function doesn't expose that functionality at this time.
+    /// `divider` is the division factor applied to the clock source. It is
+    /// programmed in the linear mode when it fits the generator's DIV field
+    /// (GCLK1 16 bits, GCLK2 5 bits, the others 8 bits), otherwise in the
+    /// exponential mode if it is a power of two (e.g. 32 on GCLK2); any other
+    /// factor panics.
     /// `improve_duty_cycle` is a boolean that, when set to true, enables
     /// a 5o/50 duty cycle for odd divider values.
     /// Returns a `GClock` for the configured clock generator.
@@ -610,4 +623,28 @@ fn configure_and_enable_dfll48m(sysctrl: &mut Sysctrl, use_external_crystal: boo
     }
 
     wait_for_dfllrdy(sysctrl);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn divider_fields_linear_and_exponential() {
+        // GCLK2: 5 DIV bits -> linear up to 31, powers of two above that
+        assert_eq!(divider_fields(Gclk2, 1), Some((1, false)));
+        assert_eq!(divider_fields(Gclk2, 31), Some((31, false)));
+        assert_eq!(divider_fields(Gclk2, 32), Some((4, true)));
+        assert_eq!(divider_fields(Gclk2, 1024), Some((9, true)));
+        assert_eq!(divider_fields(Gclk2, 33), None);
+        assert_eq!(divider_fields(Gclk2, 48), None);
+        // 8-bit generators
+        assert_eq!(divider_fields(Gclk0, 255), Some((255, false)));
+        assert_eq!(divider_fields(Gclk3, 256), Some((7, true)));
+        assert_eq!(divider_fields(Gclk3, 300), None);
+        // GCLK1: 16 bits, every u16 factor is linear
+        assert_eq!(divider_fields(Gclk1, 65535), Some((65535, false)));
+        // no division
+        assert_eq!(divider_fields(Gclk4, 0), Some((0, false)));
+    }
 }
