@@ -2,7 +2,7 @@
 use atsamd_hal_macros::hal_cfg;
 
 use crate::pac::tc0::Count16 as Count16Reg;
-use crate::pac::{Mclk, Tc2, Tc3};
+use crate::pac::{Mclk, Tc0, Tc1, Tc2, Tc3};
 #[hal_cfg(all("tc4", "tc5"))]
 use crate::pac::{Tc4, Tc5};
 #[hal_cfg(all("tc6", "tc7"))]
@@ -140,6 +140,11 @@ impl TimerCounter<$TC>
 }
         )+
     }
+}
+
+tc! {
+    TimerCounter0: (Tc0, tc0_, Tc0Tc1Clock, apbamask),
+    TimerCounter1: (Tc1, tc1_, Tc0Tc1Clock, apbamask),
 }
 
 tc! {
