@@ -13,8 +13,8 @@
 //! - Two TC peripherals are used: in 32-bit mode the even TC (`Tc0`, `Tc2`,
 //!   `Tc4` or `Tc6`) is the master that holds the counter and its odd successor
 //!   is the slave. Only the master's registers and interrupt are used, but the
-//!   monotonic owns both peripherals. The pairs available depend on the chip:
-//!   `Tc0`-`Tc2` on SAMx5xG, up to `Tc4` on SAMx5xJ and up to `Tc6` on
+//!   monotonic owns both peripherals. The masters available depend on the
+//!   chip: `Tc0` and `Tc2` on SAMx5xG, plus `Tc4` on SAMx5xJ, plus `Tc6` on
 //!   SAMx5xN/P.
 //! - The monotonic does not set `RUNSTDBY`, so time stops advancing in standby
 //!   sleep and a deadline cannot wake the chip, unlike the RTC. It also uses
@@ -319,7 +319,7 @@ impl<T: TcMonotonic> TimerQueueBackend for TcBackend<T> {
     }
 }
 
-// The pairs above TC2/TC3 exist only on some chips, so their macro arms
+// The pairs from TC4/TC5 up exist only on some chips, so their macro arms
 // forward to a helper that gives a clear error where the pair is missing.
 
 #[hal_cfg(all("tc4", "tc5"))]
@@ -333,7 +333,7 @@ macro_rules! __tc_monotonic_tc4 {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __tc_monotonic_tc4 {
-    ($($t:tt)*) => { ::core::compile_error!("this chip has no TC4/TC5"); };
+    ($($t:tt)*) => { ::core::compile_error!("tc_monotonic!: this chip has no TC4/TC5, use Tc0 or Tc2"); };
 }
 
 #[hal_cfg(all("tc6", "tc7"))]
@@ -347,7 +347,7 @@ macro_rules! __tc_monotonic_tc6 {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __tc_monotonic_tc6 {
-    ($($t:tt)*) => { ::core::compile_error!("this chip has no TC6/TC7"); };
+    ($($t:tt)*) => { ::core::compile_error!("tc_monotonic!: this chip has no TC6/TC7, use a lower TC pair"); };
 }
 
 /// Create an RTIC v2 monotonic that uses a pair of TCs in 32-bit mode.
