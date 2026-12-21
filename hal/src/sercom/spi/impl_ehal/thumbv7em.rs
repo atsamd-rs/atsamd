@@ -55,7 +55,7 @@
 //! - [`Tx`] structs can never receive data, so their corresponding trait
 //!   implementations never read the `DATA` register and can never return an
 //!   [`Error::Overflow`].
-//! - [`Rx`] structs in a [`MasterMode`](super::MasterMode) must initiate all
+//! - [`Rx`] structs in a [`MasterMode`] must initiate all
 //!   transactions, so their implementations of non-blocking traits must track
 //!   the state of on-going transactions.
 //! - [`Duplex`] structs must always read as many bytes as they send, even when
