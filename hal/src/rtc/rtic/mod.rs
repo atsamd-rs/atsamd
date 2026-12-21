@@ -337,7 +337,7 @@ macro_rules! rtc_monotonic {
 /// module](crate::rtc::rtic) documentation for more details.
 ///
 /// See LICENSE-MIT and LICENSE-APACHE for the licenses.
-unsafe fn set_monotonic_prio(interrupt: impl cortex_m::interrupt::InterruptNumber) {
+pub(crate) unsafe fn set_monotonic_prio(interrupt: impl cortex_m::interrupt::InterruptNumber) {
     unsafe extern "C" {
         static RTIC_ASYNC_MAX_LOGICAL_PRIO: u8;
     }
