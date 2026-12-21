@@ -99,6 +99,8 @@
 //! }
 //! ```
 
+use atsamd_hal_macros::hal_cfg;
+
 use crate::pac::{self, tc0::Count32};
 use crate::time::Hertz;
 use core::{
@@ -179,15 +181,18 @@ fn counter<T: TcMonotonic>() -> &'static Count32 {
     unsafe { (*T::REGISTERS).count32() }
 }
 
+/// Waits until all register writes are synchronized.
+fn sync(tc: &Count32) {
+    while tc.syncbusy().read().bits() != 0 {
+        core::hint::spin_loop();
+    }
+}
+
 /// Writes a compare register and waits for it to be synchronized.
 fn set_cc(tc: &Count32, channel: usize, value: u32) {
     // SAFETY: In 32-bit mode every value is a valid compare value.
     tc.cc(channel).write(|w| unsafe { w.cc().bits(value) });
-    // SYNC: CCx
-    while {
-        let busy = tc.syncbusy().read();
-        busy.cc0().bit_is_set() || busy.cc1().bit_is_set()
-    } {}
+    sync(tc);
 }
 
 /// Starts the monotonic.
@@ -211,8 +216,7 @@ pub unsafe fn _start<T: TcMonotonic>(pclk_freq: Hertz) -> Result<(), TcMonotonic
     let tc = counter::<T>();
 
     tc.ctrla().write(|w| w.swrst().set_bit());
-    // SYNC: SWRST
-    while tc.syncbusy().read().swrst().bit_is_set() {}
+    sync(tc);
 
     // The reset leaves the prescaler at DIV1 and the waveform at NFRQ.
     tc.ctrla().write(|w| w.mode().count32());
@@ -222,8 +226,7 @@ pub unsafe fn _start<T: TcMonotonic>(pclk_freq: Hertz) -> Result<(), TcMonotonic
     T::timer_queue().initialize(TcBackend(PhantomData));
 
     tc.ctrla().modify(|_, w| w.enable().set_bit());
-    // SYNC: ENABLE
-    while tc.syncbusy().read().enable().bit_is_set() {}
+    sync(tc);
 
     tc.intenset().write(|w| w.ovf().set_bit().mc1().set_bit());
     T::state().started.store(true, Ordering::SeqCst);
@@ -255,9 +258,11 @@ impl<T: TcMonotonic> TimerQueueBackend for TcBackend<T> {
             || {
                 // SYNC: COUNT is read-synchronized, so request a fresh value.
                 tc.ctrlbset().write(|w| w.cmd().readsync());
-                while tc.syncbusy().read().ctrlb().bit_is_set()
-                    || !tc.ctrlbset().read().cmd().is_none()
-                {}
+                sync(tc);
+                // The command is cleared once COUNT holds the fresh value.
+                while !tc.ctrlbset().read().cmd().is_none() {
+                    core::hint::spin_loop();
+                }
                 tc.count().read().count().bits()
             },
         )
@@ -314,6 +319,37 @@ impl<T: TcMonotonic> TimerQueueBackend for TcBackend<T> {
     }
 }
 
+// The pairs above TC2/TC3 exist only on some chips, so their macro arms
+// forward to a helper that gives a clear error where the pair is missing.
+
+#[hal_cfg(all("tc4", "tc5"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __tc_monotonic_tc4 {
+    ($($t:tt)*) => { $crate::tc_monotonic!(@ $($t)*); };
+}
+
+#[hal_cfg(not(all("tc4", "tc5")))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __tc_monotonic_tc4 {
+    ($($t:tt)*) => { ::core::compile_error!("this chip has no TC4/TC5"); };
+}
+
+#[hal_cfg(all("tc6", "tc7"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __tc_monotonic_tc6 {
+    ($($t:tt)*) => { $crate::tc_monotonic!(@ $($t)*); };
+}
+
+#[hal_cfg(not(all("tc6", "tc7")))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __tc_monotonic_tc6 {
+    ($($t:tt)*) => { ::core::compile_error!("this chip has no TC6/TC7"); };
+}
+
 /// Create an RTIC v2 monotonic that uses a pair of TCs in 32-bit mode.
 ///
 /// The arguments are the name of the monotonic, the master TC (`Tc0`, `Tc2`,
@@ -329,10 +365,10 @@ macro_rules! tc_monotonic {
         $crate::tc_monotonic!(@ $name, Tc2, Tc3, Tc2Tc3, TC2, $rate_hz);
     };
     ($name:ident, Tc4, $rate_hz:expr) => {
-        $crate::tc_monotonic!(@ $name, Tc4, Tc5, Tc4Tc5, TC4, $rate_hz);
+        $crate::__tc_monotonic_tc4!($name, Tc4, Tc5, Tc4Tc5, TC4, $rate_hz);
     };
     ($name:ident, Tc6, $rate_hz:expr) => {
-        $crate::tc_monotonic!(@ $name, Tc6, Tc7, Tc6Tc7, TC6, $rate_hz);
+        $crate::__tc_monotonic_tc6!($name, Tc6, Tc7, Tc6Tc7, TC6, $rate_hz);
     };
     (@ $name:ident, $master:ident, $slave:ident, $pair:ident, $interrupt:ident, $rate_hz:expr) => {
         /// A `Monotonic` based on a pair of TC peripherals in 32-bit mode.
