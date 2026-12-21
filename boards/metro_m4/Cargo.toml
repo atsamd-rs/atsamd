@@ -104,6 +104,10 @@ name = "blinky_rtic"
 required-features = ["rtic"]
 
 [[example]]
+name = "blinky_rtic_tc"
+required-features = ["rtic"]
+
+[[example]]
 name = "clock_out"
 
 [[example]]

@@ -17,6 +17,9 @@ pub use common::Count16;
 #[cfg(feature = "async")]
 mod async_api;
 
+#[cfg(feature = "rtic")]
+pub mod rtic;
+
 #[cfg(feature = "async")]
 pub use async_api::*;
 
